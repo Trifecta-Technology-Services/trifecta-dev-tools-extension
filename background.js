@@ -1,14 +1,20 @@
 // background.js (service worker)
 // MV3 service worker entry. Uses module syntax if needed.
 
+// A global object to keep track of attached debugger tabs
+let attachedDebuggers = {};
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 	const tabId = sender.tab.id;
 	const frameId = sender.frameId;
 	console.info(message.action);
 
-	switch (message.action) {
-		case "copyColumnsToUserFilters":
-			chrome.debugger.sendCommand({ tabId: tabId }, "Runtime.evaluate", {
+	const executeScript = () => {
+		console.info("Executing script...");
+		chrome.debugger.sendCommand(
+			{ tabId: tabId },
+			"Runtime.evaluate",
+			{
 				expression: `
 					const clickEvent = new MouseEvent("mousedown", {
 						bubbles: true,
@@ -52,53 +58,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 					shouldGetFields = true;
 					mainFrame.getElementById("mainTabPanel__tabId_2").dispatchEvent(clickEvent);
 				`,
-			});
-			break;
+			},
+			() => {
+				console.info("detaching...");
+				chrome.debugger.detach({ tabId: tabId });
+				delete attachedDebuggers[tabId];
+			}
+		);
+	};
+
+	// Check if the debugger is already attached
+	if (attachedDebuggers[tabId]) {
+		// If it is, just run the script
+		executeScript();
+	} else {
+		console.info("attaching debugger...");
+		// If not, attach it first
+		chrome.debugger.attach({ tabId: tabId }, "1.3", () => {
+			if (chrome.runtime.lastError) {
+				console.error("Debugger attach failed:", chrome.runtime.lastError);
+				return;
+			}
+			// Store the tab ID to mark it as attached
+			attachedDebuggers[tabId] = true;
+			// Now, run the script
+			executeScript();
+		});
 	}
 });
 
-// Attach to the debugger
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-	if (message.action !== "attachDebugger") return;
-
-	const tabId = sender.tab.id;
-	const frameId = sender.frameId;
-
-	// Attach to the tab's debugger
-	chrome.debugger.attach({ tabId: tabId }, "1.3", () => {
-		// Enable the runtime domain to get execution context IDs
-		chrome.debugger.sendCommand({ tabId: tabId }, "Runtime.enable", () => {
-			console.log("Debugger attached to tab", tabId);
-		});
-		// Enable the runtime domain
-		chrome.debugger.sendCommand({ tabId: tabId }, "Runtime.enable", () => {
-			// Listen for new execution contexts
-			chrome.debugger.onEvent.addListener(function onContextCreated(source, method, params) {
-				if (source.tabId !== tabId || method !== "Runtime.executionContextCreated") {
-					return;
-				}
-
-				// Find the new context for our frame
-				if (params.context.auxData.frameId === frameId) {
-					const contextId = params.context.id;
-
-					// Execute the script
-					chrome.debugger.sendCommand(
-						{ tabId: tabId },
-						"Runtime.evaluate",
-						{
-							expression: `console.log("hello world")`,
-							contextId: contextId,
-						},
-						(result) => {
-							console.log("Debugger executed script:", result);
-							// chrome.debugger.detach({ tabId: tabId });
-							// chrome.debugger.onEvent.removeListener(onContextCreated);
-						}
-					);
-				}
-			});
-		});
-	});
-	sendResponse({ status: "success" });
+// A listener to clean up if the tab is closed
+chrome.tabs.onRemoved.addListener((tabId) => {
+	if (attachedDebuggers[tabId]) {
+		chrome.debugger.detach({ tabId: tabId });
+		delete attachedDebuggers[tabId];
+	}
 });

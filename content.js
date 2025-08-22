@@ -36,7 +36,7 @@
 			document.documentElement.appendChild(el);
 		}
 
-		chrome.runtime.sendMessage({ action: "attachDebugger" });
+		// chrome.runtime.sendMessage({ action: "attachDebugger" });
 
 		{
 			// Place your custom logic here
