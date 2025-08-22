@@ -1,0 +1,31 @@
+{
+	"manifest_version": 3,
+	"name": "triChromeTools",
+	"description": "Starter Chrome Extension (MV3) for triChromeTools.",
+	"version": "0.1.0",
+	"action": {
+		"default_title": "triChromeTools",
+		"default_popup": "popup.html"
+	},
+	"background": {
+		"service_worker": "background.js",
+		"type": "module"
+	},
+	"permissions": [
+		"storage",
+		"activeTab",
+		"scripting"
+	],
+	"host_permissions": [
+		"<all_urls>"
+	],
+	"options_page": "options.html",
+	"content_scripts": [
+		{
+			"matches": ["https://tririga.example.com/*"],
+			"js": ["content.js"],
+			"run_at": "document_idle",
+			"all_frames": true
+		}
+	]
+}

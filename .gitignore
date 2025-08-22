@@ -1,0 +1,6 @@
+# Node, editor, and macOS junk
+node_modules/
+.DS_Store
+.env
+dist/
+.vscode/

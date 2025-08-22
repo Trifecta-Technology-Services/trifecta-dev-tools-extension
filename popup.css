@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; }
+body { margin: 0; }
+main {
+  min-width: 240px;
+  padding: 12px;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+}
+button {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #8883;
+  background: #2b70ff;
+  color: white;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.05); }
+#status { margin-top: 8px; font-size: 12px; opacity: 0.8; }

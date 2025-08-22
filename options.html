@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>triChromeTools Options</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; padding: 16px; }
+      label { display: block; margin: 8px 0 4px; }
+      input[type="text"] { width: 320px; padding: 6px 8px; }
+      .row { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>triChromeTools Options</h1>
+    <label for="greeting">Greeting text</label>
+    <input id="greeting" type="text" placeholder="Hello from triChromeTools" />
+    <div class="row">
+      <button id="save">Save</button>
+      <span id="saved" aria-live="polite" style="margin-left:8px; opacity:.8;"></span>
+    </div>
+    <script type="module">
+      const greeting = document.getElementById('greeting');
+      const saved = document.getElementById('saved');
+      const saveBtn = document.getElementById('save');
+      // Load saved value
+      chrome.storage.sync.get({ greeting: 'Hello from triChromeTools' }, (res) => {
+        greeting.value = res.greeting || '';
+      });
+      saveBtn.addEventListener('click', () => {
+        chrome.storage.sync.set({ greeting: greeting.value }, () => {
+          saved.textContent = 'Saved';
+          setTimeout(() => (saved.textContent = ''), 1200);
+        });
+      });
+    </script>
+  </body>
+  </html>
