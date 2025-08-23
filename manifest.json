@@ -1,8 +1,8 @@
 {
 	"manifest_version": 3,
 	"name": "triChromeTools",
-	"description": "Starter Chrome Extension (MV3) for triChromeTools.",
-	"version": "0.1.0",
+	"description": "TRIRIGA Tools for Chrome",
+	"version": "1.0.0",
 	"action": {
 		"default_title": "triChromeTools",
 		"default_popup": "popup.html"
