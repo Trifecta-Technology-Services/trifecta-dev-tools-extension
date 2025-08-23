@@ -1,0 +1,16 @@
+#button-columns-to-filters {
+	position: fixed;
+	top: 27px;
+	left: 577px;
+	background: #0a7;
+	color: #fff;
+	padding: 6px 10px;
+	border-radius: 6px;
+	font: 12px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Arial;
+	z-index: 2147483647;
+	box-shadow: 0 2px 8px #0004;
+	cursor: pointer;
+	user-select: none;
+	border: none;
+	outline: none;
+}
