@@ -9,7 +9,11 @@
 		console.log("triChromeTools: matched URL ->", target);
 
 		function copyColumnsToUserFilters() {
-			chrome.runtime.sendMessage({ action: "copyColumnsToUserFilters" });
+			chrome.runtime.sendMessage({ action: "copyColumnsToUserFilters" }, (response) => {
+				if (chrome.runtime.lastError) {
+					console.error("triChromeTools: error sending message", chrome.runtime.lastError);
+				}
+			});
 		}
 
 		// Example UI cue specific to the target page
@@ -20,8 +24,8 @@
 			el.textContent = "Columns to User Filters";
 			el.style.cssText = [
 				"position:fixed",
-				"top:10px",
-				"left:10px",
+				"top:27px",
+				"left:577px",
 				"background:#0a7",
 				"color:#fff",
 				"padding:6px 10px",
