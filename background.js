@@ -2,108 +2,380 @@
 // background.js (service worker)
 // MV3 service worker entry. Uses module syntax if needed.
 
+/** Message action sent by content.js when the button is clicked. */
+const ACTION_COPY_COLUMNS = "copyColumnsToUserFilters";
+
 /**
- * This function is injected into the page context using the chrome.scripting API
+ * Everything about the TRIRIGA Report Builder markup lives here so the page
+ * specific selectors can be adjusted in one place. Passed to the injected
+ * function as an argument, because an injected function cannot close over
+ * anything in this file.
  */
-function _injected() {
-	// Event used to trigger clicks on the report builder tabs
-	const clickEvent = new MouseEvent("mousedown", {
-		bubbles: true,
-		cancelable: true,
-		view: window
-	});
+const REPORT_BUILDER = {
+	// Frame in the TRIRIGA shell that holds the report template frameset.
+	framesetSelector: "#frameMain",
+	// Frame inside the frameset that loads the body of the selected tab.
+	contentFrameSelector: "#contentFrame",
+	// Field list checkboxes, identical on the Columns and Filters tabs.
+	fieldSelector: "input[type='checkbox']",
+	// Report Builder tab strip.
+	columnsTabId: "mainTabPanel__tabId_2",
+	filtersTabId: "mainTabPanel__tabId_3",
+	// How long to wait for a tab to load before giving up.
+	timeoutMs: 10000,
+	// How long to wait for the content frame to start navigating after a tab
+	// click. If it never does, the tab was already open and the document that
+	// is on screen is the one we want.
+	navigationStartMs: 2000,
+	// Poll interval used while waiting for frames and page globals.
+	pollMs: 50
+};
+
+/**
+ * Copies the Report Builder's display fields into its user filters.
+ *
+ * This runs in the page's main world (`world: "MAIN"`), which is what gives it
+ * access to TRIRIGA's own `fieldListItemClickEventHandler` and
+ * `runtimeFiltersWidget`. That access is the only reason the previous version
+ * of this extension needed the `debugger` permission.
+ *
+ * It must be completely self contained: `chrome.scripting` serialises the
+ * function, so it cannot reference anything declared outside of it.
+ *
+ * @param {object} config - A copy of `REPORT_BUILDER`
+ * @returns {Promise<object>} Result object, never a rejection
+ */
+async function copyColumnsToUserFilters(config) {
+	const {
+		framesetSelector,
+		contentFrameSelector,
+		fieldSelector,
+		columnsTabId,
+		filtersTabId,
+		timeoutMs,
+		navigationStartMs,
+		pollMs
+	} = config;
+
+	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 	/**
-	 * Called when the query builder is loaded by the #contentFrame element in the TRIRIGA Report Builder
-	 * `queryBuilderLoaded` is injected into the page and called by the code at the bottom of the `_injected` function
+	 * Document of a frame element, or null when it is cross origin or detached.
+	 *
+	 * @param {Element|null} frame - A `frame` or `iframe` element
+	 * @returns {Document|null}
 	 */
-	function queryBuilderLoaded() {
-		// Get the relevant frame containing the elements of the query builder
-		let mainFrame = top.window.document.querySelector("#frameMain").contentWindow.document;
-		let queryBuilderFrame = mainFrame.querySelector("#contentFrame");
-		let queryBuilder = queryBuilderFrame.contentWindow;
-
-		// This function runs twice. Once when the columns tab is loaded and again when the filters tab is loaded
-		// Get fields indicates it's the columns tab and `displayFields` should be populated
-		if (shouldGetFields === true) {
-			displayFields = queryBuilder.document.querySelectorAll("input[type='checkbox']:checked");
-			mainFrame.getElementById("mainTabPanel__tabId_3").dispatchEvent(clickEvent);
-			shouldGetFields = false;
-		} else if (typeof displayFields === "object" && displayFields.length > 0) {
-			// Once displayFields is populated, use the contents to copy the display fields into user filters
-			displayFields.forEach((field) => {
-				field.checked = false;
-				// Clear the display fields from the user filters
-				// Set them to false TWICE (because TRIRIGA!)
-				queryBuilder.fieldListItemClickEventHandler(queryBuilder.runtimeFiltersWidget, field);
-				queryBuilder.fieldListItemClickEventHandler(queryBuilder.runtimeFiltersWidget, field);
-			});
-			displayFields.forEach((field) => {
-				// Add the display fields to the user filters
-				field.checked = true;
-				queryBuilder.fieldListItemClickEventHandler(queryBuilder.runtimeFiltersWidget, field);
-			});
-			displayFields = undefined;
-			queryBuilderFrame.removeEventListener("load", queryBuilderLoaded);
+	function documentOf(frame) {
+		try {
+			return frame ? frame.contentDocument : null;
+		} catch {
+			return null;
 		}
 	}
 
-	// This code executed when `_injected` is injected into the page by the debugger
-	// Get the relevant frame containing the elements of the query builder
-	const mainFrame = top.window.document.querySelector("#frameMain").contentWindow.document;
-	const queryBuilderFrame = mainFrame.querySelector("#contentFrame");
+	/**
+	 * Locates the document that owns the Report Builder tab strip and content
+	 * frame by walking the same origin frame tree, starting with this document.
+	 *
+	 * The previous version hard coded the path `top -> #frameMain`, which only
+	 * worked when it was injected into the top frame. Searching instead means
+	 * this works whichever frame it is injected into.
+	 *
+	 * @returns {Document|null}
+	 */
+	function findFramesetDocument() {
+		const isFramesetDocument = (doc) => {
+			try {
+				return (
+					!!doc &&
+					!!doc.querySelector(contentFrameSelector) &&
+					!!(doc.getElementById(columnsTabId) || doc.getElementById(filtersTabId))
+				);
+			} catch {
+				return false;
+			}
+		};
 
-	// Add `queryBuilderLoaded` as a listener for when the query builder frame loads
-	queryBuilderFrame.addEventListener("load", queryBuilderLoaded);
+		// Check this document and the classic `#frameMain` first, then fall back
+		// to a breadth first walk of the whole frame tree from the top window.
+		const queue = [document, documentOf(document.querySelector(framesetSelector))];
+		try {
+			queue.push(top.document);
+		} catch {
+			// Cross origin top window: nothing to search from there.
+		}
 
-	// Tell `queryBuilderLoaded` to get the fields when the `Columns` tab is loaded
-	shouldGetFields = true;
-	mainFrame.getElementById("mainTabPanel__tabId_2").dispatchEvent(clickEvent);
+		const seen = new Set();
+		while (queue.length > 0) {
+			const doc = queue.shift();
+			if (!doc || seen.has(doc)) continue;
+			seen.add(doc);
+			if (isFramesetDocument(doc)) return doc;
+			try {
+				for (const frame of doc.querySelectorAll("iframe, frame")) {
+					const child = documentOf(frame);
+					if (child && !seen.has(child)) queue.push(child);
+				}
+			} catch {
+				// Unreadable document: skip its children.
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Polls `predicate` until it returns something truthy.
+	 *
+	 * Replaces the frame `load` listener and the implicit page globals
+	 * (`shouldGetFields`, `displayFields`) the previous version used to thread
+	 * state between two invocations of a callback.
+	 *
+	 * @param {function} predicate - Condition to wait for
+	 * @param {number} timeout - Milliseconds to wait before throwing
+	 * @param {string} label - Description used in the timeout message
+	 * @returns {Promise<*>} The predicate's truthy value
+	 */
+	async function waitFor(predicate, timeout, label) {
+		const deadline = Date.now() + timeout;
+		for (;;) {
+			let value = false;
+			try {
+				value = predicate();
+			} catch {
+				value = false;
+			}
+			if (value) return value;
+			if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label}`);
+			await sleep(pollMs);
+		}
+	}
+
+	/**
+	 * Dispatches the mousedown that TRIRIGA's tab strip listens for, using the
+	 * event constructor and view of the element's own document.
+	 *
+	 * @param {Element} element - Tab element to click
+	 */
+	function dispatchMouseDown(element) {
+		const view = element.ownerDocument.defaultView || window;
+		element.dispatchEvent(
+			new view.MouseEvent("mousedown", { bubbles: true, cancelable: true, view })
+		);
+	}
+
+	const framesetDocument = findFramesetDocument();
+	if (!framesetDocument) {
+		return { ok: false, error: "Could not find the TRIRIGA Report Builder frames" };
+	}
+
+	const contentFrame = () => framesetDocument.querySelector(contentFrameSelector);
+
+	/**
+	 * Current document of the content frame, once it has settled and rendered
+	 * its field list.
+	 *
+	 * @returns {Document|null}
+	 */
+	function settledContentDocument() {
+		const doc = documentOf(contentFrame());
+		if (!doc || doc.readyState === "loading") return null;
+		return doc.querySelector(fieldSelector) ? doc : null;
+	}
+
+	/**
+	 * Selects a Report Builder tab and waits for the content frame to finish
+	 * loading it.
+	 *
+	 * @param {string} tabId - Element id of the tab
+	 * @param {string} label - Human readable tab name, used in messages
+	 * @returns {Promise<Window>} The content frame's window
+	 */
+	async function openTab(tabId, label) {
+		const tab = framesetDocument.getElementById(tabId);
+		if (!tab) throw new Error(`Could not find the ${label} tab (#${tabId})`);
+
+		const previous = documentOf(contentFrame());
+		dispatchMouseDown(tab);
+
+		try {
+			await waitFor(
+				() => documentOf(contentFrame()) !== previous,
+				navigationStartMs,
+				`the ${label} tab to open`
+			);
+		} catch {
+			// The frame never navigated, so the tab was already open.
+		}
+
+		await waitFor(() => settledContentDocument(), timeoutMs, `the ${label} tab to load`);
+
+		const frame = contentFrame();
+		const win = frame ? frame.contentWindow : null;
+		if (!win) throw new Error(`Could not read the ${label} tab`);
+		return win;
+	}
+
+	/**
+	 * Records the checked display fields on the Columns tab.
+	 *
+	 * The previous version kept the checkbox elements themselves, which belong
+	 * to a document that is destroyed when the content frame navigates to the
+	 * Filters tab. Identifiers are kept instead and re-resolved against the
+	 * Filters tab's own document.
+	 *
+	 * @param {Window} win - Columns tab window
+	 * @returns {Array<object>} Field descriptors
+	 */
+	function readCheckedFields(win) {
+		return Array.from(win.document.querySelectorAll(`${fieldSelector}:checked`))
+			.map((input) => ({
+				id: input.id || "",
+				name: input.name || "",
+				value: input.value || ""
+			}))
+			.filter((field) => field.id || field.name || field.value);
+	}
+
+	/**
+	 * Finds the checkbox for a recorded field in another document.
+	 *
+	 * @param {Document} doc - Document to search
+	 * @param {object} field - Descriptor from `readCheckedFields`
+	 * @returns {Element|null}
+	 */
+	function resolveField(doc, field) {
+		if (field.id) {
+			const byId = doc.getElementById(field.id);
+			if (byId) return byId;
+		}
+		const inputs = Array.from(doc.querySelectorAll(fieldSelector));
+		return (
+			inputs.find(
+				(input) =>
+					field.name &&
+					input.name === field.name &&
+					(!field.value || input.value === field.value)
+			) ||
+			inputs.find((input) => field.value && input.value === field.value) ||
+			null
+		);
+	}
+
+	/**
+	 * Replaces the user filters on the Filters tab with the recorded fields.
+	 *
+	 * @param {Window} win - Filters tab window
+	 * @param {Array<object>} fields - Descriptors from `readCheckedFields`
+	 * @returns {object} Which fields were applied and which were not found
+	 */
+	function applyUserFilters(win, fields) {
+		const handler = win.fieldListItemClickEventHandler;
+		const widget = win.runtimeFiltersWidget;
+
+		const resolved = fields.map((field) => ({
+			field,
+			input: resolveField(win.document, field)
+		}));
+		const applied = [];
+		const missing = resolved
+			.filter((entry) => !entry.input)
+			.map((entry) => entry.field.id || entry.field.name || entry.field.value);
+
+		for (const { input } of resolved) {
+			if (!input) continue;
+			// Clear the display fields from the user filters.
+			// Set them to false TWICE (because TRIRIGA!)
+			input.checked = false;
+			handler.call(win, widget, input);
+			handler.call(win, widget, input);
+		}
+		for (const { field, input } of resolved) {
+			if (!input) continue;
+			// Add the display fields to the user filters.
+			input.checked = true;
+			handler.call(win, widget, input);
+			applied.push(field.id || field.name || field.value);
+		}
+
+		return { applied, missing };
+	}
+
+	try {
+		const columnsWindow = await openTab(columnsTabId, "Columns");
+		const fields = readCheckedFields(columnsWindow);
+		if (fields.length === 0) {
+			return { ok: false, error: "No display fields are selected on the Columns tab" };
+		}
+
+		const filtersWindow = await openTab(filtersTabId, "Filters");
+		await waitFor(
+			() =>
+				typeof filtersWindow.fieldListItemClickEventHandler === "function" &&
+				!!filtersWindow.runtimeFiltersWidget,
+			timeoutMs,
+			"the query builder's user filter widget"
+		);
+
+		const { applied, missing } = applyUserFilters(filtersWindow, fields);
+		return { ok: true, copied: applied.length, missing };
+	} catch (error) {
+		return { ok: false, error: String((error && error.message) || error) };
+	}
+}
+
+/**
+ * Runs `copyColumnsToUserFilters` in the main world of the frame that asked
+ * for it.
+ *
+ * `documentIds` is preferred over `frameIds` so that a frame which navigated
+ * away since sending the message produces an error instead of running against
+ * the wrong document.
+ *
+ * @param {object} sender - Sender from `chrome.runtime.onMessage`
+ * @returns {Promise<object>} Result object from the injected function
+ */
+async function runCopyColumnsToUserFilters(sender) {
+	const tabId = sender.tab && sender.tab.id;
+	if (typeof tabId !== "number") {
+		return { ok: false, error: "No tab to run in" };
+	}
+
+	const target = { tabId };
+	if (sender.documentId) {
+		target.documentIds = [sender.documentId];
+	} else if (typeof sender.frameId === "number") {
+		target.frameIds = [sender.frameId];
+	}
+
+	const results = await chrome.scripting.executeScript({
+		target,
+		world: "MAIN",
+		func: copyColumnsToUserFilters,
+		args: [REPORT_BUILDER]
+	});
+
+	const result = results && results[0] && results[0].result;
+	return result || { ok: false, error: "The report builder frame did not respond" };
 }
 
 /**
  * Listens for messages from the content script.
- * Messages are sent when the `Columns to User Filters` button is clicked
+ * Messages are sent when the `Columns to User Filters` button is clicked.
  *
  * @param {object} message - The message object sent from the content script
  * @param {object} sender - The sender of the message
  * @param {function} sendResponse - Callback function
+ * @returns {boolean|undefined} True when responding asynchronously
  */
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-	// Store the sender details, used to attach/detach the debugger
-	const tabId = sender.tab.id;
+	if (!message || message.action !== ACTION_COPY_COLUMNS) return;
 
-	// Always attach, run, and detach for each click
-	chrome.debugger.attach({ tabId: tabId }, "1.3", () => {
-		// If the debugger fails to attach, display an error message and stop the process
-		if (chrome.runtime.lastError) {
-			console.error("Debugger attach failed:", chrome.runtime.lastError);
-			sendResponse({ status: "attach_failed" });
-			return;
-		}
-		// Tell the debugger to inject the script
-		chrome.debugger.sendCommand(
-			{ tabId: tabId },
-			"Runtime.evaluate",
-			{
-				// Inject the `_injected` function into the page
-				expression: `(${_injected.toString()})();`
-			},
-			() => {
-				// Error handling
-				if (chrome.runtime.lastError) {
-					console.error("Debugger script failed:", chrome.runtime.lastError);
-				}
-				// Detach the debugger once the script has executed
-				chrome.debugger.detach({ tabId: tabId }, () => {
-					if (chrome.runtime.lastError) {
-						console.error("Debugger detach failed:", chrome.runtime.lastError);
-					}
-					sendResponse({ status: "done" });
-				});
-			}
-		);
-	});
+	runCopyColumnsToUserFilters(sender)
+		.then(sendResponse)
+		.catch((error) => {
+			console.error("triChromeTools: injection failed", error);
+			sendResponse({ ok: false, error: String((error && error.message) || error) });
+		});
 
 	// Indicate async response
 	return true;

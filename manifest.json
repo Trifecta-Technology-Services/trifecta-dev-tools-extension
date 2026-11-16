@@ -2,7 +2,7 @@
 	"manifest_version": 3,
 	"name": "triChromeTools",
 	"description": "TRIRIGA Tools for Chrome",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"action": {
 		"default_title": "triChromeTools",
 		"default_popup": "popup.html"
@@ -14,8 +14,7 @@
 	"permissions": [
 		"storage",
 		"activeTab",
-		"scripting",
-		"debugger"
+		"scripting"
 	],
 	"host_permissions": [
 		"<all_urls>"
@@ -23,7 +22,7 @@
 	"options_page": "options.html",
 	"content_scripts": [
 		{
-			"matches": ["https://tririga.example.com/*"],
+			"matches": ["https://tririga.example.com/*", "https://tririga.example.net/*"],
 			"js": ["content.js"],
 			"css": ["content.css"],
 			"run_at": "document_idle",

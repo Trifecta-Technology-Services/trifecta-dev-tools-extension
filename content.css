@@ -1,4 +1,51 @@
-#button-columns-to-filters {
+/* The button wears a native toolbar button's computed style, copied onto it
+   as inline properties by `content.js`, so this file only adds what copying
+   cannot reproduce: the states, and the hover and active feedback that came
+   from TRIRIGA's own class based rules. Inline styles win over a stylesheet,
+   so anything here that has to override a copied property says so. */
+#button-columns-to-filters[data-variant="native"] {
+	cursor: pointer;
+	user-select: none;
+	/* The template may be an `input`, which is rebuilt as a `button`: without
+	   this it would keep the platform's own widget look. */
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+#button-columns-to-filters[data-variant="native"]:hover {
+	filter: brightness(1.08);
+}
+
+#button-columns-to-filters[data-variant="native"]:active {
+	filter: brightness(0.92);
+}
+
+#button-columns-to-filters[data-variant="native"][data-state="busy"] {
+	cursor: progress;
+	opacity: 0.6;
+	filter: none;
+}
+
+/* The label carries a copied inline `color`, which only `!important` beats. */
+#button-columns-to-filters[data-variant="native"][data-state="error"],
+#button-columns-to-filters[data-variant="native"][data-state="error"] * {
+	color: #b00020 !important;
+}
+
+/* Divider drawn only when the toolbar has no separator of its own to clone.
+   `currentColor` keeps it in step with the toolbar's text colour. */
+#button-columns-to-filters-divider[data-variant="synthetic"] > span {
+	display: inline-block;
+	width: 1px;
+	height: 1.5em;
+	margin: 0 6px;
+	vertical-align: middle;
+	background: currentColor;
+	opacity: 0.25;
+}
+
+/* Fallback button, used only when the native toolbar cannot be found. */
+#button-columns-to-filters[data-variant="floating"] {
 	position: fixed;
 	top: 27px;
 	left: 577px;
@@ -13,4 +60,18 @@
 	user-select: none;
 	border: none;
 	outline: none;
+}
+
+#button-columns-to-filters[data-variant="floating"][data-state="busy"] {
+	cursor: progress;
+	opacity: 0.7;
+}
+
+#button-columns-to-filters[data-variant="floating"][data-state="ok"] {
+	background: #087;
+}
+
+#button-columns-to-filters[data-variant="floating"][data-state="error"] {
+	background: #c33;
+	cursor: help;
 }
