@@ -2,7 +2,7 @@
 	"manifest_version": 3,
 	"name": "triChromeTools",
 	"description": "TRIRIGA Tools for Chrome",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"action": {
 		"default_title": "triChromeTools",
 		"default_popup": "popup.html"
@@ -23,7 +23,7 @@
 	"content_scripts": [
 		{
 			"matches": ["https://tririga.example.com/*", "https://tririga.example.net/*"],
-			"js": ["content.js"],
+			"js": ["content.js", "resultSize.js"],
 			"css": ["content.css"],
 			"run_at": "document_idle",
 			"all_frames": true

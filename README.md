@@ -7,6 +7,7 @@ Starter Chrome Extension using Manifest V3, plain JavaScript, no bundler.
 -   Action popup (`popup.html`) with a button that runs a script on the active tab
 -   Background service worker (`background.js`)
 -   Content script (`content.js`) that adds a `Columns to User Filters` button to the TRIRIGA Report Builder toolbar
+-   Content script (`resultSize.js`) that raises the `results per page` default on TRIRIGA list pages to 1000
 -   Options page (`options.html`) using `chrome.storage`
 
 ## Load the extension (Chrome/Edge)
@@ -119,6 +120,58 @@ page globals. Display fields are recorded as identifiers and re-resolved
 against the Filters tab's own document, because the Columns tab's DOM nodes are
 destroyed when the content frame navigates. The result is returned to
 `content.js`, which reports success or failure on the button.
+
+## How the results per page default is raised
+
+TRIRIGA's list pages offer four sizes in their `results per page` dropdown:
+10, 20, 50 and 100. The server itself is not limited to them. The dropdown
+(`select#resultSizeIn`) sits beside a hidden `resultSize` field in `form1`,
+and the server honours whatever number that field is posted with, so
+`resultSize.js` posts 1000 and gets all of them on one page.
+
+The form is posted by dispatching `change` on the dropdown rather than by
+calling TRIRIGA's `postAction`, which a content script cannot reach from its
+isolated world. The inline `onchange` is the page's own handler and runs in
+the page's own world, so TRIRIGA submits the form exactly as it would for a
+click, through `tririgaSecurity.submitForm` and its token where that is
+present. As with the toolbar button, no `debugger` permission is involved.
+
+The dropdown cannot be used to tell what size is in force. What comes back
+from the server carries the same four sizes and no selection at all, so a
+page showing a thousand rows has a dropdown reading `10`. Only the hidden
+`resultSize` field holds the real number, and that is what is read before
+anything is changed. A `1000` option is added to the dropdown and selected,
+but only once the server has confirmed the larger size, so the control still
+reports the truth when the size is something else.
+
+That mismatch is also what makes a guard necessary. A script that only
+compared the dropdown against its target would find them different on every
+single load and post the form again each time, which is a reload loop against
+the TRIRIGA server. Each list therefore records what this tab last did with
+it in `sessionStorage`, keyed by path and query because `moduleId` is what
+tells two lists apart:
+
+-   `pending` is written before the form is posted. Seeing it again, with the
+    size still unchanged, means the server kept its own number, so the list is
+    marked `refused` and left alone from then on.
+-   `chosen` is written when a `change` event comes from the page rather than
+    from this script, so picking 20 by hand is not immediately undone. This is
+    a default, not a lock.
+-   Success clears the record instead of marking it done, because the size is
+    a parameter of the request and not a preference the server keeps. Coming
+    back to the list later starts again from TRIRIGA's own default, and the
+    1000 is applied again.
+
+Where `sessionStorage` cannot be read at all, the list is treated as
+`refused`: without somewhere to record the attempt there is no way to tell a
+first visit from a server that turned the size down, and guessing wrong is the
+reload loop above.
+
+The dropdown is looked for as soon as the script runs and then every 250 ms
+for five seconds. Most frames of a TRIRIGA page hold no list at all, so the
+retry is deliberately short: long enough for a frame that is still rendering,
+over quickly in the navigation and header frames that will never have a
+dropdown to find.
 
 ## Development notes
 
