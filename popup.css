@@ -1,17 +1,69 @@
-:root { color-scheme: light dark; }
-body { margin: 0; }
-main {
-  min-width: 240px;
-  padding: 12px;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+/* popup.css — the panel under the toolbar icon. */
+
+body {
+	width: 340px;
 }
-button {
-  padding: 8px 12px;
-  border-radius: 6px;
-  border: 1px solid #8883;
-  background: #2b70ff;
-  color: white;
-  cursor: pointer;
+
+.panel {
+	padding: 16px;
 }
-button:hover { filter: brightness(1.05); }
-#status { margin-top: 8px; font-size: 12px; opacity: 0.8; }
+
+/* Masthead */
+
+.masthead {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	margin-bottom: 12px;
+}
+
+.name {
+	font-size: 16px;
+	line-height: 1.25;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.tagline {
+	font-size: 12.5px;
+	line-height: 1.35;
+}
+
+.blurb {
+	margin-bottom: 16px;
+	font-size: 13px;
+	line-height: 1.55;
+	color: var(--text-body);
+}
+
+.btn {
+	width: 100%;
+}
+
+/* Footer: the site link, with the build beside it */
+
+.footer {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--neutral-200);
+	font-size: 12px;
+}
+
+.site {
+	color: var(--brand);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.site:hover {
+	color: var(--brand-hover);
+	text-decoration: underline;
+}
+
+.version {
+	font-size: 12px;
+}

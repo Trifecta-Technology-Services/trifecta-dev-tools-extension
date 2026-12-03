@@ -6,7 +6,7 @@
 const ACTION_COPY_COLUMNS = "copyColumnsToUserFilters";
 
 /**
- * Everything about the TRIRIGA Report Builder markup lives here so the page
+ * Everything about the TRIRIGA Report Manager markup lives here so the page
  * specific selectors can be adjusted in one place. Passed to the injected
  * function as an argument, because an injected function cannot close over
  * anything in this file.
@@ -18,7 +18,7 @@ const REPORT_BUILDER = {
 	contentFrameSelector: "#contentFrame",
 	// Field list checkboxes, identical on the Columns and Filters tabs.
 	fieldSelector: "input[type='checkbox']",
-	// Report Builder tab strip.
+	// Report Manager tab strip.
 	columnsTabId: "mainTabPanel__tabId_2",
 	filtersTabId: "mainTabPanel__tabId_3",
 	// How long to wait for a tab to load before giving up.
@@ -32,7 +32,7 @@ const REPORT_BUILDER = {
 };
 
 /**
- * Copies the Report Builder's display fields into its user filters.
+ * Copies the Report Manager's display fields into its user filters.
  *
  * This runs in the page's main world (`world: "MAIN"`), which is what gives it
  * access to TRIRIGA's own `fieldListItemClickEventHandler` and
@@ -74,7 +74,7 @@ async function copyColumnsToUserFilters(config) {
 	}
 
 	/**
-	 * Locates the document that owns the Report Builder tab strip and content
+	 * Locates the document that owns the Report Manager tab strip and content
 	 * frame by walking the same origin frame tree, starting with this document.
 	 *
 	 * The previous version hard coded the path `top -> #frameMain`, which only
@@ -165,7 +165,7 @@ async function copyColumnsToUserFilters(config) {
 
 	const framesetDocument = findFramesetDocument();
 	if (!framesetDocument) {
-		return { ok: false, error: "Could not find the TRIRIGA Report Builder frames" };
+		return { ok: false, error: "Could not find the TRIRIGA Report Manager frames" };
 	}
 
 	const contentFrame = () => framesetDocument.querySelector(contentFrameSelector);
@@ -183,7 +183,7 @@ async function copyColumnsToUserFilters(config) {
 	}
 
 	/**
-	 * Selects a Report Builder tab and waits for the content frame to finish
+	 * Selects a Report Manager tab and waits for the content frame to finish
 	 * loading it.
 	 *
 	 * @param {string} tabId - Element id of the tab
@@ -373,7 +373,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 	runCopyColumnsToUserFilters(sender)
 		.then(sendResponse)
 		.catch((error) => {
-			console.error("triChromeTools: injection failed", error);
+			console.error("Trifecta Developer Tools: injection failed", error);
 			sendResponse({ ok: false, error: String((error && error.message) || error) });
 		});
 

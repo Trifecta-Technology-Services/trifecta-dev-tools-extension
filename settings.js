@@ -1,0 +1,93 @@
+// settings.js
+
+// Shared defaults and storage helpers for Trifecta Developer Tools.
+//
+// Loaded as a plain script in three places: by the content scripts through
+// the manifest, and by popup.html and options.html through a <script> tag.
+// It defines one global rather than exporting, because content scripts
+// cannot be ES modules.
+(() => {
+	// Every setting the extension has, with the value used when storage is
+	// empty or unreadable. `chrome.storage.sync.get` is handed this object
+	// directly, so a key added here is returned with its default whether or
+	// not the user has ever opened the settings page.
+	const DEFAULTS = Object.freeze({
+		// Whether content.js adds `Columns to User Filters` to the Report
+		// Builder toolbar.
+		showUserFilterButton: true,
+		// How many rows resultSize.js asks TRIRIGA list pages for, as a
+		// string because that is what the form field carries. OFF leaves
+		// TRIRIGA's own size alone.
+		resultSize: "1000",
+	});
+
+	// The size that means "do not touch the page".
+	const RESULT_SIZE_OFF = "0";
+
+	// Sizes offered on the settings page. TRIRIGA's own dropdown lists 10,
+	// 20, 50 and 100, but the server honours whatever number is posted, so
+	// this is not limited to those four.
+	const RESULT_SIZES = Object.freeze([
+		{ value: RESULT_SIZE_OFF, label: "Leave TRIRIGA's default" },
+		{ value: "50", label: "50 rows" },
+		{ value: "100", label: "100 rows" },
+		{ value: "250", label: "250 rows" },
+		{ value: "500", label: "500 rows" },
+		{ value: "1000", label: "1000 rows" },
+		{ value: "2500", label: "2500 rows" },
+	]);
+
+	/**
+	 * Reads every setting, falling back to the defaults.
+	 *
+	 * Never rejects: a frame that cannot reach storage gets the defaults, so
+	 * callers do not each need their own guard. That matters for the content
+	 * scripts, which run in every frame of every matched page.
+	 *
+	 * @returns {Promise<object>} One value per key in `DEFAULTS`
+	 */
+	async function read() {
+		try {
+			return await chrome.storage.sync.get(DEFAULTS);
+		} catch (err) {
+			console.warn("Trifecta Developer Tools: could not read settings, using defaults", err);
+			return { ...DEFAULTS };
+		}
+	}
+
+	/**
+	 * Writes the given settings, leaving any key not named alone.
+	 *
+	 * @param {object} values - The settings to change
+	 * @returns {Promise<boolean>} True when the write landed
+	 */
+	async function save(values) {
+		try {
+			await chrome.storage.sync.set(values);
+			return true;
+		} catch (err) {
+			console.error("Trifecta Developer Tools: could not save settings", err);
+			return false;
+		}
+	}
+
+	/**
+	 * Looks up the label the settings page shows for a stored size.
+	 *
+	 * @param {string} value - A stored `resultSize`
+	 * @returns {string} Its label, or the raw value if it is not offered
+	 */
+	function resultSizeLabel(value) {
+		const size = RESULT_SIZES.find((item) => item.value === String(value));
+		return size ? size.label : String(value);
+	}
+
+	globalThis.triChromeToolsSettings = {
+		DEFAULTS,
+		RESULT_SIZES,
+		RESULT_SIZE_OFF,
+		read,
+		save,
+		resultSizeLabel,
+	};
+})();

@@ -1,20 +1,33 @@
 // content.js
 
 // Run specific code when URL contains `reportTemplateFrameSet.jsp`
-(() => {
+(async () => {
 	try {
 		// Build stamp, logged once per frame. Bump it whenever this file
 		// changes, then look for it in the page console: it is the only
 		// reliable way to tell whether Chrome is running this copy of the
 		// extension or a stale one from somewhere else on disk.
-		const BUILD = "2026-11-16j";
+		const BUILD = "2026-12-03b";
 
 		const target = "reportTemplateFrameSet.jsp";
 		const active = location.href.includes(target);
 		console.log(
-			`triChromeTools: build ${BUILD} ${active ? "active" : "idle"} in ${location.pathname}`
+			`Trifecta Developer Tools: build ${BUILD} ${active ? "active" : "idle"} in ${location.pathname}`
 		);
 		if (!active) return;
+
+		// Settings are read once, here, rather than watched. The button is
+		// woven into TRIRIGA's own toolbar as the page builds it, so turning
+		// it off means not putting it there in the first place rather than
+		// taking it back out; a change therefore lands on the next page load,
+		// which is what the settings page tells the user.
+		const settings = await triChromeToolsSettings.read();
+		if (!settings.showUserFilterButton) {
+			console.log(
+				`Trifecta Developer Tools: build ${BUILD} user filter button is off in settings`
+			);
+			return;
+		}
 
 		// Button added to the report builder toolbar
 		const ID_BUTTON = "button-columns-to-filters";
@@ -745,7 +758,7 @@
 			// box, never shrink one that was already big enough.
 			//
 			// Growing is only worth it when the frame has room on that side.
-			// The Report Builder's action buttons are right aligned, flush
+			// The Report Manager's action buttons are right aligned, flush
 			// against the edge of their frame, and widening a box there just
 			// pushes the toolbar further out of sight and gives the frame a
 			// scrollbar; `shiftIntoFrame` brings the strip inwards instead.
@@ -969,7 +982,7 @@
 					`the toolbar cannot show the button (${outcome.state}); falling back\n  ` +
 						describeChain(button).join("\n  ")
 				);
-				fallbackReason = `The Report Builder toolbar could not show this button (${outcome.state}).`;
+				fallbackReason = `The Report Manager toolbar could not show this button (${outcome.state}).`;
 				floatingOnly = true;
 				removeButton();
 			}
@@ -1012,12 +1025,12 @@
 					action: "copyColumnsToUserFilters"
 				});
 				if (!response || !response.ok) {
-					throw new Error((response && response.error) || "No response from triChromeTools");
+					throw new Error((response && response.error) || "No response from Trifecta Developer Tools");
 				}
 
 				const missing = response.missing || [];
 				const detail = missing.length > 0 ? ` (${missing.length} not matched)` : "";
-				console.log("triChromeTools: copied columns to user filters", response);
+				console.log("Trifecta Developer Tools: copied columns to user filters", response);
 				setState(
 					button,
 					labelNode,
@@ -1027,7 +1040,7 @@
 				);
 			} catch (err) {
 				const detail = String((err && err.message) || err);
-				console.error("triChromeTools: could not copy columns to user filters", detail);
+				console.error("Trifecta Developer Tools: could not copy columns to user filters", detail);
 				setState(button, labelNode, "error", "Copy failed", detail);
 			} finally {
 				setTimeout(() => setState(button, labelNode, "", LABEL, ""), RESET_MS);
@@ -1085,7 +1098,7 @@
 		function report(message) {
 			if (message === lastReport) return;
 			lastReport = message;
-			console.log(`triChromeTools: ${message}`);
+			console.log(`Trifecta Developer Tools: ${message}`);
 		}
 
 		/**
@@ -1152,7 +1165,7 @@
 			// feature is still reachable.
 			if (!existing && Date.now() - startedAt > FALLBACK_MS) {
 				fallbackReason =
-					`No Report Builder toolbar (#${TOOLBAR_IDS.join(", #")}) was found ` +
+					`No Report Manager toolbar (#${TOOLBAR_IDS.join(", #")}) was found ` +
 					`in ${documents.length} same-origin document(s).`;
 				document.documentElement.appendChild(buildFloatingButton());
 				report("fell back to the floating button");
@@ -1197,7 +1210,7 @@
 			try {
 				ensureButton();
 			} catch (err) {
-				console.error("triChromeTools: could not place the button", err);
+				console.error("Trifecta Developer Tools: could not place the button", err);
 			}
 		}
 
@@ -1209,6 +1222,6 @@
 		setTimeout(() => clearInterval(fastTimer), FAST_WINDOW_MS);
 		setInterval(tick, RECHECK_MS);
 	} catch (err) {
-		console.error("triChromeTools: error in URL-specific logic", err);
+		console.error("Trifecta Developer Tools: error in URL-specific logic", err);
 	}
 })();

@@ -1,14 +1,56 @@
-# triChromeTools (Chrome Extension MV3)
+# Trifecta Developer Tools (Chrome Extension MV3)
 
-Starter Chrome Extension using Manifest V3, plain JavaScript, no bundler.
+TRIRIGA tools for developers. Manifest V3, plain JavaScript, no bundler.
+
+The extension is named `Trifecta Developer Tools` in Chrome and logs under
+that name too, so `Trifecta Developer Tools:` is what to search the console
+for. The repository and the unpacked folder are still `triChromeTools`, as
+are the internal identifiers that would break something if they moved:
+`globalThis.triChromeToolsSettings`, the `data-trichrometools-revealed`
+attribute and the `triChromeTools.resultSize` session key.
 
 ## Features
 
--   Action popup (`popup.html`) with a button that runs a script on the active tab
+-   Toolbar popup (`popup.html`) saying what the extension is, with a button that
+    opens the settings in a new tab
+-   Settings page (`options.html`) styled with the Trifecta design tokens
 -   Background service worker (`background.js`)
--   Content script (`content.js`) that adds a `Columns to User Filters` button to the TRIRIGA Report Builder toolbar
--   Content script (`resultSize.js`) that raises the `results per page` default on TRIRIGA list pages to 1000
--   Options page (`options.html`) using `chrome.storage`
+-   Content script (`content.js`) that adds a `Columns to User Filters` button to the TRIRIGA Report Manager toolbar
+-   Shared settings (`settings.js`, `theme.css`) behind both pages and both content scripts
+-   Content script (`resultSize.js`) that raises the `results per page` default on TRIRIGA list pages to the configured size
+-   Trifecta brand mark (`icons/`) as the toolbar and extensions-page icon
+
+## Settings
+
+Click the toolbar icon, then `Open settings`. Settings are grouped by the
+TRIRIGA page they act on. Each is written as it changes and syncs with the
+Chrome profile, and each is read once when a page loads, so an already-open
+TRIRIGA tab needs a reload to pick up a change.
+
+The search box filters the groups as you type, matching a setting's heading,
+its description, its group name and the labels in any dropdown it carries, so
+`form builder`, `toolbar` and `2500` each find something. `/` jumps to it and
+`Escape` clears it. The index is read out of the page at load rather than
+listed in `options.js`: a setting added to `options.html`, in a new group or
+an existing one, is searchable with no change to the script.
+
+### Report Manager
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Show User Filter Button | On | Whether `content.js` adds `Columns to User Filters` to the Report Manager toolbar. Off means the button is never built, not that it is built and hidden. |
+
+### Form Builder
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Default page size | 1000 rows | What `resultSize.js` posts as the row count on the Form Builder list, and on other TRIRIGA lists built on the same control. `Leave TRIRIGA's default` turns the feature off entirely. |
+
+`settings.js` holds the defaults and the list of sizes, and is the only place
+either needs changing. It loads before the other content scripts and defines
+`globalThis.triChromeToolsSettings`; the popup and settings page pull in the
+same file with a `<script>` tag, so there is one definition of a setting
+rather than three.
 
 ## Load the extension (Chrome/Edge)
 
@@ -19,7 +61,8 @@ Starter Chrome Extension using Manifest V3, plain JavaScript, no bundler.
 
 ## Permissions
 
--   storage, activeTab, scripting
+-   storage (so the settings sync with the Chrome profile)
+-   scripting (so `background.js` can inject into the Report Manager frames)
 -   Host permissions: `<all_urls>`
 
 No `debugger` permission is required, so Chrome never shows the "started
@@ -104,7 +147,7 @@ quarters of a second each time. If the button cannot be shown at all, or no
 toolbar is found within 8 seconds, a floating button is added instead so the
 feature stays reachable.
 
-## How the Report Builder frames are handled
+## How the Report Manager frames are handled
 
 `Columns to User Filters` has to call TRIRIGA's own page functions
 (`fieldListItemClickEventHandler`, `runtimeFiltersWidget`), which a content
@@ -176,8 +219,11 @@ dropdown to find.
 ## Development notes
 
 -   Files are small and modular; no build step required
--   Service worker logs appear in chrome://extensions > triChromeTools > service worker "Inspect"
+-   Service worker logs appear in chrome://extensions > Trifecta Developer Tools > service worker "Inspect"
 -   Update the manifest version field when you publish
+-   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
+    brand-purple tile). To regenerate a size:
+    `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`
 
 ## License
 

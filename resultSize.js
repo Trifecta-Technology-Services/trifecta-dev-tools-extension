@@ -1,19 +1,31 @@
 // resultSize.js
 
 // Raise the `results per page` default on TRIRIGA list pages.
-(() => {
+(async () => {
 	try {
 		// Build stamp, logged once per frame that carries the dropdown. Bump
 		// it whenever this file changes, then look for it in the page
 		// console: it is the only reliable way to tell whether Chrome is
 		// running this copy of the extension or a stale one from somewhere
 		// else on disk.
-		const BUILD = "2026-12-03a";
+		const BUILD = "2026-12-03c";
 
-		// How many rows to ask for. TRIRIGA's own dropdown offers 10, 20, 50
-		// and 100, but the server honours whatever number is posted, so this
-		// is not limited to the four sizes it lists.
-		const TARGET = "1000";
+		// How many rows to ask for, from the settings page. TRIRIGA's own
+		// dropdown offers 10, 20, 50 and 100, but the server honours
+		// whatever number is posted, so this is not limited to those four.
+		const settings = await triChromeToolsSettings.read();
+		const TARGET = String(settings.resultSize);
+
+		// The user has asked for TRIRIGA's own size, so there is nothing to
+		// do. Returning here rather than posting the current size back keeps
+		// this script off a page it has been told to leave alone.
+		if (TARGET === triChromeToolsSettings.RESULT_SIZE_OFF) {
+			console.log(
+				`Trifecta Developer Tools: build ${BUILD} result size left to TRIRIGA ` +
+					`in ${location.pathname}`
+			);
+			return;
+		}
 
 		// The dropdown itself, and the hidden field beside it that carries
 		// the size the server is actually using. Both sit in `form1` on
@@ -31,7 +43,10 @@
 
 		// What happened the last time this tab met this list. Keyed per
 		// list, because `moduleId` is what tells two of them apart.
-		const STATE_KEY = `triChromeTools.resultSize:${location.pathname}${location.search}`;
+		// Keyed by size as well as by list: a size the server refused must
+		// not stop a different one being tried after the setting changes.
+		const STATE_KEY =
+			`triChromeTools.resultSize:${TARGET}:${location.pathname}${location.search}`;
 		// The form has been posted and the answer not yet seen.
 		const PENDING = "pending";
 		// The server was asked and kept its own size: do not ask again.
@@ -156,14 +171,14 @@
 				remember("");
 				showTarget(select);
 				console.log(
-					`triChromeTools: build ${BUILD} result size ${TARGET} in ${location.pathname}`
+					`Trifecta Developer Tools: build ${BUILD} result size ${TARGET} in ${location.pathname}`
 				);
 				return true;
 			}
 
 			if (was === CHOSEN || was === REFUSED) {
 				console.log(
-					`triChromeTools: build ${BUILD} leaving result size at ${current} ` +
+					`Trifecta Developer Tools: build ${BUILD} leaving result size at ${current} ` +
 						`in ${location.pathname} (${was})`
 				);
 				return true;
@@ -175,7 +190,7 @@
 			if (was === PENDING) {
 				remember(REFUSED);
 				console.warn(
-					`triChromeTools: build ${BUILD} ${location.pathname} kept result size ` +
+					`Trifecta Developer Tools: build ${BUILD} ${location.pathname} kept result size ` +
 						`${current}, so ${TARGET} is not available here`
 				);
 				return true;
@@ -185,7 +200,7 @@
 			if (hidden) hidden.value = TARGET;
 			showTarget(select);
 			console.log(
-				`triChromeTools: build ${BUILD} result size ${current} -> ${TARGET} ` +
+				`Trifecta Developer Tools: build ${BUILD} result size ${current} -> ${TARGET} ` +
 					`in ${location.pathname}`
 			);
 			posting = true;
@@ -204,12 +219,12 @@
 			try {
 				done = apply();
 			} catch (err) {
-				console.error("triChromeTools: could not set the result size", err);
+				console.error("Trifecta Developer Tools: could not set the result size", err);
 				done = true;
 			}
 			if (done || Date.now() - startedAt > RETRY_WINDOW_MS) clearInterval(timer);
 		}, RETRY_MS);
 	} catch (err) {
-		console.error("triChromeTools: error in result size logic", err);
+		console.error("Trifecta Developer Tools: error in result size logic", err);
 	}
 })();

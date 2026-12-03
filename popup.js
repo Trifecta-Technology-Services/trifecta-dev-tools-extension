@@ -1,18 +1,24 @@
 // popup.js
-const status = document.getElementById("status");
-document.getElementById("hello").addEventListener("click", async () => {
+
+// The panel under the toolbar icon. It says what the extension is and opens
+// the settings; it deliberately shows no setting values, because the tools
+// have already run on the page by the time this opens and anything shown
+// here would be a second place to keep them correct.
+(() => {
+	const version = document.getElementById("version");
+
 	try {
-		const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-		if (!tab?.id) throw new Error("No active tab");
-		await chrome.scripting.executeScript({
-			target: { tabId: tab.id },
-			func: () => {
-				alert("triChromeTools popup says hello!");
-			},
-		});
-		status.textContent = "Message sent to page.";
-	} catch (e) {
-		console.error(e);
-		status.textContent = "Failed: " + String(e.message || e);
+		version.textContent = `v${chrome.runtime.getManifest().version}`;
+	} catch (err) {
+		version.textContent = "";
 	}
-});
+
+	document.getElementById("open-settings").addEventListener("click", () => {
+		// `options_ui.open_in_tab` is set, so this lands in a new tab rather
+		// than the cramped overlay Chrome uses otherwise.
+		chrome.runtime.openOptionsPage();
+		// The panel is closed by hand: Chrome leaves it open over the old
+		// tab while the settings tab opens behind it.
+		window.close();
+	});
+})();

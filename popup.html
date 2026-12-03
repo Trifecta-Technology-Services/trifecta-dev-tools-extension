@@ -1,17 +1,42 @@
 <!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>triChromeTools</title>
-    <link rel="stylesheet" href="popup.css" />
-  </head>
-  <body>
-    <main>
-      <h1>triChromeTools</h1>
-      <button id="hello">Say Hello</button>
-      <p id="status" role="status"></p>
-    </main>
-    <script src="popup.js" type="module"></script>
-  </body>
-  </html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Trifecta Developer Tools</title>
+		<link rel="stylesheet" href="theme.css" />
+		<link rel="stylesheet" href="popup.css" />
+	</head>
+	<body>
+		<div class="panel">
+			<header class="masthead">
+				<svg class="mark" viewBox="0 0 140 140" width="30" height="30" role="img" aria-label="Trifecta">
+					<rect x="0" y="95.2" width="44.8" height="44.8" rx="11.9" fill="#5504CA" />
+					<rect x="47.6" y="47.6" width="44.8" height="44.8" rx="11.9" fill="#5504CA" />
+					<rect x="95.2" y="0" width="44.8" height="44.8" rx="11.9" fill="#5504CA" />
+				</svg>
+				<div>
+					<h1 class="name">Trifecta Developer Tools</h1>
+					<p class="muted tagline">TRIRIGA tools for developers</p>
+				</div>
+			</header>
+
+			<p class="blurb">
+				Shortcuts for the TRIRIGA pages you spend the most time in. The tools run
+				on the page itself, so there is nothing to start here &mdash; open the
+				settings to choose which of them you want.
+			</p>
+
+			<button class="btn" id="open-settings" type="button">Open settings</button>
+
+			<footer class="footer">
+				<a class="site" href="https://www.trifectatech.co.uk" target="_blank" rel="noopener noreferrer">
+					trifectatech.co.uk
+				</a>
+				<span class="muted version" id="version"></span>
+			</footer>
+		</div>
+
+		<script src="settings.js"></script>
+		<script src="popup.js"></script>
+	</body>
+</html>

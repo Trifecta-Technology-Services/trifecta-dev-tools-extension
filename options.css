@@ -1,0 +1,258 @@
+/* options.css — layout for the settings page, which opens in its own tab. */
+
+body {
+	background: var(--surface-subtle);
+}
+
+.page {
+	max-width: 680px;
+	margin-inline: auto;
+	padding: 48px 24px 56px;
+}
+
+/* Masthead, with the save confirmation on the right */
+
+.masthead {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	margin-bottom: 28px;
+}
+
+.masthead-text {
+	flex: 1;
+	min-width: 0;
+}
+
+.title {
+	font-size: 25px;
+	line-height: 1.2;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+
+.subtitle {
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.status {
+	flex: none;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--success);
+	opacity: 0;
+	transition: opacity 150ms ease;
+}
+
+.status.is-shown {
+	opacity: 1;
+}
+
+.intro {
+	font-size: 14px;
+	line-height: 1.6;
+	max-width: 56ch;
+	margin-bottom: 28px;
+}
+
+/* A group of settings, named for the TRIRIGA page they act on */
+
+.group + .group {
+	margin-top: 28px;
+}
+
+.group-title {
+	margin-bottom: 10px;
+	font-size: 13px;
+	line-height: 1.4;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--brand);
+}
+
+/* Settings list */
+
+.ruled {
+	list-style: none;
+	margin: 0;
+	padding: 0 24px;
+	background: var(--surface);
+	border: 1px solid var(--neutral-200);
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-sm);
+}
+
+.setting {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 32px;
+	padding: 22px 0;
+}
+
+.setting + .setting {
+	border-top: 1px solid var(--neutral-200);
+}
+
+.copy {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.desc {
+	font-size: 14px;
+	line-height: 1.55;
+	max-width: 44ch;
+}
+
+.desc strong {
+	font-weight: 600;
+	color: var(--text-body);
+}
+
+.setting > .switch,
+.setting > .select {
+	margin-top: 2px;
+}
+
+.footnote {
+	margin-top: 20px;
+	font-size: 13px;
+	line-height: 1.6;
+}
+
+/* Footer */
+
+.site-footer {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 16px;
+	margin-top: 32px;
+	padding-top: 16px;
+	border-top: 1px solid var(--neutral-200);
+	font-size: 13px;
+}
+
+.site {
+	color: var(--brand);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.site:hover {
+	color: var(--brand-hover);
+	text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+	.page {
+		padding: 32px 16px 40px;
+	}
+
+	.masthead {
+		flex-wrap: wrap;
+	}
+
+	.setting {
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.select {
+		width: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.status {
+		transition: none;
+	}
+}
+
+/* Search */
+
+.search {
+	position: relative;
+	margin-bottom: 10px;
+}
+
+.search .input {
+	padding-left: 42px;
+	padding-right: 40px;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='6.8' cy='6.8' r='4.6' fill='none' stroke='%236b6480' stroke-width='1.6'/%3E%3Cpath d='M10.4 10.4 14 14' fill='none' stroke='%236b6480' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: left 14px center;
+}
+
+.search-clear {
+	position: absolute;
+	top: 50%;
+	right: 7px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	transform: translateY(-50%);
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.search-clear:hover {
+	background: var(--neutral-100);
+	color: var(--text-body);
+}
+
+/* Match count, only shown while a search is running */
+
+.count {
+	min-height: 18px;
+	margin-bottom: 18px;
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+/* Shown in place of the groups when a search matches nothing */
+
+.empty {
+	padding: 28px 24px;
+	border: 1px dashed var(--border);
+	border-radius: var(--radius-lg);
+	font-size: 14px;
+	color: var(--text-body);
+	text-align: center;
+}
+
+.empty strong {
+	font-weight: 600;
+	color: var(--text);
+}
+
+.link-button {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-weight: 600;
+	color: var(--brand);
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+.link-button:hover {
+	color: var(--brand-hover);
+}
+
+/* A setting or group filtered out by the search */
+
+.is-filtered {
+	display: none;
+}
