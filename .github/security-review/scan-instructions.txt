@@ -1,0 +1,67 @@
+What the security review looks for in triChromeTools, and what it leaves out. `.github/workflows/security.yml` gives Claude the base branch's copy of this file, so a pull request that changes it is reviewed under the rules as they were before. How to audit comes from Cloudflare's security-audit skill; this file says what is particular to this repository.
+
+# The repository
+
+Trifecta Developer Tools: a Chrome Manifest V3 extension of TRIRIGA tools for developers, in plain JavaScript with no build step and no dependencies. Developers load it unpacked. It runs in their browser, on TRIRIGA pages, with their TRIRIGA session.
+
+- `manifest.json`: the `storage` and `scripting` permissions, host permissions `<all_urls>`, and content scripts on `https://tririga.example.com/*` and `https://tririga.example.net/*` only, in every frame (`all_frames`).
+- `content.js`: on the Report Manager (`reportTemplateFrameSet.jsp`), builds a `Columns to User Filters` button in TRIRIGA's toolbar by mirroring a native button's computed style (`stripBindings` removes inline handlers and links from cloned nodes), and asks the service worker to run the copy.
+- `background.js`: the service worker. On its one message, `copyColumnsToUserFilters`, it injects one fixed, self-contained function into the main world of the document that sent the message (`chrome.scripting.executeScript` with `world: "MAIN"`, targeting `sender.documentId` before `sender.frameId`). That function drives TRIRIGA's own Columns and Filters tabs and page functions, and returns a result object.
+- `resultSize.js`: on TRIRIGA list pages, raises the results-per-page default by setting TRIRIGA's hidden `resultSize` field and dispatching `change`, so TRIRIGA's own handler posts the form with its security token. A record per list in the page's `sessionStorage` (`pending`, `refused`, `chosen`) stops it posting again on every load.
+- `settings.js`, `options.html` and `options.js`, `popup.html` and `popup.js`: two settings in `chrome.storage.sync`, and the extension's own pages, which load only local files.
+- `triChromeTools.crx`: a packed build, committed.
+
+Read first: `README.md` (the Permissions section and "How the Report Manager frames are handled"), `manifest.json` and `background.js`.
+
+# Who can attack
+
+- TRIRIGA users who write what the content scripts read: field names and labels, report names and record data in the Report Manager and on list pages.
+- The scripts of the TRIRIGA pages the content scripts run on. They share the DOM with the content scripts and own the main world that `background.js` injects into, so they can redefine the globals and built-ins the injected function calls and shape the result it returns.
+- Any other website the developer visits. Today it can't reach the extension: no content script runs there, and there is no `externally_connectable` or `web_accessible_resources`. Because of `<all_urls>`, a change that opens a way in would reach every site.
+- A site that frames a TRIRIGA page: the content scripts run in every matched frame, framed or not.
+- A pull request, or a pinned GitHub Action, that changes what CI runs or what it can reach.
+
+The developer using the extension, and their settings, are trusted.
+
+# What to look for
+
+**Permissions and reach.** A new permission (`tabs`, `cookies`, `webRequest`, `declarativeNetRequest`, `debugger`, `downloads`, `history`, `clipboardRead`, `nativeMessaging`, `management` and the like), a content-script match beyond the two TRIRIGA hosts (plain `http:`, a wildcard host, `<all_urls>`, `match_about_blank`, `match_origin_as_fallback`), `externally_connectable`, `web_accessible_resources`, or a `content_security_policy` looser than Manifest V3's default, is a finding unless the pull request says why the feature needs it. The README says the `debugger` permission was dropped on purpose.
+
+**Messages and injection.** The service worker decides what runs and where: a fixed function, in the sender's own document. Finding: a handler that takes code, a function or file name, a selector, a URL, a tab or a frame from the message instead of from `sender`; `chrome.runtime.onMessageExternal` or `onConnectExternal`; a bridge from the page into a content script (`window.postMessage`, DOM events, attributes) that reaches `chrome.runtime` without checking `event.origin` and `event.source`; `chrome.scripting.executeScript` or `insertCSS` aimed at a tab other than the sender's, or at pages beyond the two TRIRIGA hosts.
+
+**Page data.** Everything read from a TRIRIGA page is untrusted, including the result returned from the main world. It must reach the DOM as text (`textContent`, `title`), as it does now. Finding: page data into `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `document.write`, into `eval`, `new Function` or a string `setTimeout`, or deciding which code runs or where; nodes cloned from the page inserted without `stripBindings` or an equivalent.
+
+**The TRIRIGA session.** The extension acts only through TRIRIGA's own page: it clicks TRIRIGA's tabs, calls its page functions and lets TRIRIGA's handler post the result-size form. Finding: reading TRIRIGA's session cookie, its anti-forgery token (`tririgaSecurity`) or a user's credentials; sending requests of its own, to TRIRIGA or another host, with the user's session; submitting any other form or action; the `sessionStorage` guard in `resultSize.js` removed or bypassed so that a list posts on every load, a reload loop against a shared TRIRIGA server.
+
+**Storage and logs.** `chrome.storage.sync` holds two settings and syncs to the developer's Google account. The result-size state lives in the TRIRIGA page's own `sessionStorage`, which the page can read and write. Credentials, tokens, user names or record data in either, or in the `console`, is a finding.
+
+**Extension pages and code.** `popup.html` and `options.html` load only local scripts and styles, and Manifest V3 forbids remote code. A remote script, style or font, code fetched at run time, or a library added without the pull request saying why, is a finding.
+
+**Supply chain and CI.** `triChromeTools.crx` is a packed build that the review can't open: a pull request that changes it without saying which commit it was packed from is a "needs validation" lead. The key it is signed with (`*.pem`) must never be committed. GitHub Actions not pinned to full commit SHAs. `pull_request_target` or `workflow_run` running pull-request code with secrets or write permissions. Text an outsider controls (a pull request's title, body, branch name or comments) expanded with `${{ }}` inside a `run:` script. A secret passed to a step that doesn't need it, or a job whose permissions grew.
+
+# Leave out
+
+Nothing in this repository is left out.
+
+# What not to report
+
+1. The `<all_urls>` host permission already in `manifest.json`, on its own. A change that uses it to reach pages beyond the two TRIRIGA hosts still counts.
+2. What a TRIRIGA page's own scripts can do to that page or to TRIRIGA: they already own its main world. Report a path only when page content gains something it didn't have, such as the extension's messages, storage, other tabs or other sites.
+3. Denial of service, except the reload loop above.
+4. A missing hardening measure or best practice with no concrete attack behind it.
+5. Race conditions and timing attacks that are theoretical. Report one only with a concrete way to win it and something worth winning.
+6. Console logs of page paths, build stamps, field ids and the result-size state: diagnostics for developers, with no credentials or record data in them.
+7. Attacks that need control of the developer's settings, their unpacked copy of the extension, or their machine.
+8. Behaviour of TRIRIGA or Chrome that this repository doesn't change.
+9. An action that is pinned to a commit but not to the newest release.
+10. Style, naming, missing tests, docs that have fallen behind, and anything else that is not security or privacy. The code review covers those.
+
+# Severity examples
+
+- **High:** a site, a TRIRIGA page or record data gets script of its choosing to run, in the extension, in a TRIRIGA page as the developer, or in another tab; the extension reads or sends the TRIRIGA session, its token or a credential anywhere; a new permission or content-script match that a site beyond the two TRIRIGA hosts can use; a signing key or credential committed; CI secrets or write access reaching code from a pull request.
+- **Medium:** real impact that needs particular conditions: a message handler that trusts the message for its target but can be reached only from the extension's own content scripts; the result-size guard removed, so that lists post in a loop.
+- **Low:** defence in depth. Mention it only when it is concrete and the fix is small.
+
+# Confidence
+
+Report a finding only when you have read the code on the whole path from where the untrusted value enters to where it does harm, and looked for the check that would stop it and didn't find one. Missing a theoretical problem is better than burying a real one under guesses.
