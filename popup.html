@@ -21,12 +21,42 @@
 			</header>
 
 			<p class="blurb">
-				Shortcuts for the TRIRIGA pages you spend the most time in. The tools run
-				on the page itself, so there is nothing to start here &mdash; open the
-				settings to choose which of them you want.
+				Shortcuts for the TRIRIGA pages you spend the most time in. Most of them
+				run on the page itself &mdash; open the settings to choose which.
 			</p>
 
-			<button class="btn" id="open-settings" type="button">Open settings</button>
+			<!--
+				Workflow logging. Unlike the settings, this is not a stored
+				preference: it writes to the TRIRIGA environment in the tab behind
+				this panel, where it applies to everyone using it.
+			-->
+			<section class="card" id="wf" hidden>
+				<h2 class="card-title">Workflow logging</h2>
+				<p class="host" id="wf-host"></p>
+
+				<label class="sr-only" for="wf-mode">Workflow instance recording mode</label>
+				<select class="select wf-mode" id="wf-mode"></select>
+
+				<p class="warn" id="wf-warn" hidden>
+					This setting fills the database on a busy system. Never leave it here
+					on production.
+				</p>
+
+				<button class="btn wf-apply" id="wf-apply" type="button" disabled>
+					Apply to this environment
+				</button>
+
+				<p class="status" id="wf-status" role="status" aria-live="polite" hidden></p>
+			</section>
+
+			<p class="note muted" id="wf-note" hidden>
+				<strong class="note-title">Workflow logging</strong>
+				Open a TRIRIGA page in this tab to set it from here.
+			</p>
+
+			<button class="btn btn-quiet open-settings" id="open-settings" type="button">
+				Open settings
+			</button>
 
 			<footer class="footer">
 				<a class="site" href="https://www.trifectatech.co.uk" target="_blank" rel="noopener noreferrer">
@@ -37,6 +67,7 @@
 		</div>
 
 		<script src="settings.js"></script>
+		<script src="adminConsole.js"></script>
 		<script src="popup.js"></script>
 	</body>
 </html>

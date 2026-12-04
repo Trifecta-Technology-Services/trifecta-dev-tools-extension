@@ -13,6 +13,8 @@ attribute and the `triChromeTools.resultSize` session key.
 
 -   Toolbar popup (`popup.html`) saying what the extension is, with a button that
     opens the settings in a new tab
+-   Workflow logging control in the popup (`adminConsole.js`), which sets the
+    Admin Console's workflow instance recording mode from any TRIRIGA page
 -   Settings page (`options.html`) styled with the Trifecta design tokens
 -   Background service worker (`background.js`)
 -   Content script (`content.js`) that adds a `Columns to User Filters` button to the TRIRIGA Report Manager toolbar
@@ -52,6 +54,115 @@ either needs changing. It loads before the other content scripts and defines
 same file with a `<script>` tag, so there is one definition of a setting
 rather than three.
 
+## Workflow logging from the popup
+
+Everything under *Settings* is a browser preference. Workflow logging is not:
+it is server state, so setting it from the popup changes the TRIRIGA
+environment itself, for everyone using it. The popup treats it as a different
+kind of thing on purpose, and names the host above the control.
+
+It works from **any** TRIRIGA page, not only the Admin Console. That is the
+whole point of putting it in the popup: a control you can only reach from the
+page that already has it is not worth having. Turning instance recording on
+before running a workflow, and off again afterwards, is something you do from
+wherever you happen to be.
+
+### The contract
+
+The popup does not drive the Admin Console's UI. It posts the servlet behind
+it, which is one request and needs no page of its own:
+
+```
+POST <base>/admin/wf/wf-config-servlet
+Content-Type: application/x-www-form-urlencoded
+
+action=setWFInstanceRecording&WF_INSTANCE_SAVE=ERRORS_ONLY&_=
+
+-> 200 {"WF_INSTANCE_SAVE":"ERRORS_ONLY"}
+```
+
+One XHR, no redirect, no page reload, and no CSRF token in the payload: the
+session cookie is the whole of the authentication. The `_=` is an empty
+cache-buster of jQuery's and appears to be ignored. The fetch runs in the
+tab's isolated world, so it carries the page's origin and cookies and is not
+subject to the page's content security policy.
+
+Note that the dropdown is `wfInstanceRecordingMode` but the field posts as
+`WF_INSTANCE_SAVE`. The page's own script renames it, so going by the select's
+id would be a dead end.
+
+This contract was read off the wire rather than taken from IBM documentation,
+so treat it as observed behaviour that a release could change. The failure is
+loud if it does: an HTTP status, or a login page where JSON was expected.
+
+### What it can and cannot tell you
+
+The servlet sets the mode. It offers no way to ask what the mode currently is,
+and the only thing that knows is the Admin Console's own dropdown. So:
+
+-   On the Admin Console, the dropdown is read and shown as the mode in force,
+    and the Apply button stays dead until you pick a different one.
+-   Anywhere else, the control opens on `Choose a mode...`. The mode can still
+    be set; it just cannot be reported first, and the popup says so rather
+    than showing a value it has not read.
+
+The response echoes the value the server accepted, so the write confirms
+itself: nothing has to be read back, and a mismatch is reported as the server
+keeping its own mode. After a successful write the mode is known even on a
+page that could not read it to begin with.
+
+Where the tab does happen to be showing the Admin Console, its dropdown is put
+in step afterwards so the page is not left reporting a mode that is no longer
+in force. Its value is set directly rather than through a `change` event,
+because the page's own `displayConfirm` handler would arm its save button and
+offer to post the value that has just been posted.
+
+### Knowing where to post
+
+Two things are worked out from the tab rather than hard-coded.
+
+Whether the tab is TRIRIGA at all is decided by matching its URL against the
+manifest's own `content_scripts` match patterns, so adding an environment
+there turns the popup on for it too, with nothing else to change.
+
+The `<base>` above is the application's path prefix. It is `/html/en/default`
+on a stock English install, but the language and the skin are both segments of
+it, so it is read off whatever TRIRIGA page the tab is on
+(`/html/de/custom/...` posts to `/html/de/custom/admin/wf/wf-config-servlet`)
+rather than assumed.
+
+### Modes
+
+The five values come from the servlet's own vocabulary:
+
+| Value | Shown as |
+| --- | --- |
+| `ERRORS_ONLY` | Errors only |
+| `DATA_LOAD` | Data loading — never save |
+| `PER_WORKFLOW_ALWAYS` | As configured in the workflow |
+| `ALWAYS` | Always |
+| `TRIRIGAWEB.properties` | Restore from TRIRIGAWEB.properties |
+
+`TRIRIGAWEB.properties` is a quirk: a "reset to the file-configured default"
+sentinel passed through the same field as the real modes.
+
+Only the short labels are ours. TRIRIGA's own read as instructions rather than
+names (`Always *** NEVER USE IN A PRODUCTION SYSTEM! ***`), which is too long
+for a 340px panel, so the full text becomes the option's tooltip. On the Admin
+Console the page's own option list wins over the built-in one, so an
+environment on a different release shows its own modes; a value we do not
+recognise keeps the wording TRIRIGA gave it.
+
+Which mode to warn about is read out of the page for the same reason: the
+warning matches on TRIRIGA's own "never use ... in a production system" text,
+so it stays correct if IBM ever flags another.
+
+### Permissions
+
+No new permissions were needed. `scripting` was already there for the Report
+Manager, and `host_permissions: <all_urls>` is what makes `chrome.tabs.query`
+return the active tab's URL and lets the probe reach its frames.
+
 ## Load the extension (Chrome/Edge)
 
 1. Open chrome://extensions
@@ -62,7 +173,8 @@ rather than three.
 ## Permissions
 
 -   storage (so the settings sync with the Chrome profile)
--   scripting (so `background.js` can inject into the Report Manager frames)
+-   scripting (so `background.js` can inject into the Report Manager frames, and
+    the popup can probe the tab and post the workflow logging servlet)
 -   Host permissions: `<all_urls>`
 
 No `debugger` permission is required, so Chrome never shows the "started

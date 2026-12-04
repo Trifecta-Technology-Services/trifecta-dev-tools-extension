@@ -1,0 +1,325 @@
+// adminConsole.js
+
+// Workflow instance recording, driven from the extension popup.
+//
+// Everything else this extension does is a browser preference: stored in
+// `chrome.storage.sync`, read when a page loads, and visible only to the
+// person who set it. This file is the exception. Workflow logging is server
+// state, so a change made here lands on the TRIRIGA environment itself and
+// applies to everybody using it. That is why the popup names the host before
+// it writes anything, and why nothing is written without a deliberate click.
+//
+// The setting is written by posting the Admin Console's own servlet rather
+// than by driving the Admin Console's UI, which is what lets the popup work
+// from any TRIRIGA page. A control you can only reach from the page that
+// already has it is not worth having. The contract was read off the wire:
+//
+//   POST <base>/admin/wf/wf-config-servlet
+//   Content-Type: application/x-www-form-urlencoded
+//   action=setWFInstanceRecording&WF_INSTANCE_SAVE=<value>&_=
+//   -> 200 {"WF_INSTANCE_SAVE":"<value>"}
+//
+// One XHR, no redirect, no page reload, and no CSRF token in the payload;
+// the session cookie is the whole of the authentication. The response echoes
+// the value back, so the write confirms itself and nothing has to be read
+// again afterwards.
+//
+// Note that the dropdown is `wfInstanceRecordingMode` but the field posts as
+// `WF_INSTANCE_SAVE`: the page's own script renames it, so going by the
+// select's id would be a dead end.
+//
+// Exposed on `globalThis` rather than exported, because the popup is a plain
+// page script and the injected functions below have to be serialisable.
+(() => {
+	// The modes, as the servlet accepts them. TRIRIGA's own option text reads
+	// as an instruction rather than a name and is too long for a 340px panel,
+	// so `label` is what the popup shows and `full` is what the page says.
+	//
+	// This list is only the fallback for a tab that is not the Admin Console
+	// and so has no dropdown to read. Where there is one, its options win, so
+	// an environment on a different release shows its own.
+	const MODES = Object.freeze([
+		{ value: "ERRORS_ONLY", label: "Errors only", full: "Errors Only" },
+		{
+			value: "DATA_LOAD",
+			label: "Data loading — never save",
+			full: "Data Loading, bypass all instances and never save",
+		},
+		{
+			value: "PER_WORKFLOW_ALWAYS",
+			label: "As configured in the workflow",
+			full: "As configured in the workflow",
+		},
+		{
+			value: "ALWAYS",
+			label: "Always",
+			full: "Always *** NEVER USE IN A PRODUCTION SYSTEM! ***",
+			danger: true,
+		},
+		{
+			value: "TRIRIGAWEB.properties",
+			label: "Restore from TRIRIGAWEB.properties",
+			full: "Restore from TRIRIGAWEB.properties",
+		},
+	]);
+
+	const SHORT = new Map(MODES.map((mode) => [mode.value, mode.label]));
+
+	// What makes a mode worth warning about is read out of the page's own
+	// text where there is any: TRIRIGA already shouts about the dangerous one
+	// in the option's label, so matching on that keeps the warning correct if
+	// IBM ever flags another.
+	const DANGEROUS = /never use .{0,40}production/i;
+
+	/**
+	 * The short label for a mode.
+	 *
+	 * @param {{ value: string, label?: string }} mode - Ours or the page's
+	 * @returns {string} The short label, or the page's own where unknown
+	 */
+	function modeLabel(mode) {
+		return SHORT.get(mode.value) || mode.label || mode.value;
+	}
+
+	/**
+	 * Whether a mode is one to warn about.
+	 *
+	 * @param {{ full?: string, label?: string, danger?: boolean }} mode - As
+	 *   `read` returned it
+	 * @returns {boolean} True when TRIRIGA's own text carries the warning
+	 */
+	function isDangerous(mode) {
+		return Boolean(mode.danger) || DANGEROUS.test(mode.full || "");
+	}
+
+	// ---------------------------------------------------------------- probe
+
+	/**
+	 * Reports what one frame can tell us. Injected into every frame of the
+	 * active tab, in the isolated world, because it only reads.
+	 *
+	 * Two things are worth having. The Admin Console's dropdown, where the
+	 * tab happens to be showing it, is the only way to learn the mode in
+	 * force. And every TRIRIGA page carries the application's path prefix,
+	 * which is what the servlet has to be posted under: it is `/html/en/
+	 * default` on a stock English install, but the language and the skin are
+	 * both segments of it, so reading it off the page beats assuming it.
+	 *
+	 * @returns {object} What this frame knows
+	 */
+	function probeFrame() {
+		const match = location.pathname.match(/^(.*?\/html\/[^/]+\/[^/]+)\//);
+		const select = document.getElementById("wfInstanceRecordingMode");
+		const isSelect = Boolean(select) && select.tagName === "SELECT";
+
+		return {
+			host: location.host,
+			base: match ? match[1] : null,
+			mode: isSelect ? select.value : null,
+			options: isSelect
+				? Array.from(select.options).map((option) => ({
+						value: option.value,
+						full: (option.textContent || "").replace(/\s+/g, " ").trim(),
+					}))
+				: null,
+		};
+	}
+
+	// ---------------------------------------------------------------- write
+
+	/**
+	 * Posts a new mode to the Admin Console's servlet.
+	 *
+	 * Injected into one frame of the tab, in the isolated world. A fetch from
+	 * there carries the page's own origin and its session cookie, which is
+	 * all this endpoint asks for, and is not subject to the page's content
+	 * security policy.
+	 *
+	 * Where the tab happens to be showing the Admin Console, the dropdown is
+	 * put in step afterwards so the page does not sit there reporting a mode
+	 * that is no longer in force. Its value is set directly rather than
+	 * through a `change` event, because the page's own handler would arm its
+	 * save button and offer to post the very value we have just posted.
+	 *
+	 * @param {string} base - The application path prefix, from `probeFrame`
+	 * @param {string} target - The mode value to set
+	 * @returns {Promise<object>} What happened, for the popup to report
+	 */
+	async function postMode(base, target) {
+		const url = `${base}/admin/wf/wf-config-servlet`;
+		const body = new URLSearchParams({
+			action: "setWFInstanceRecording",
+			WF_INSTANCE_SAVE: target,
+			// An empty cache-buster, as the page sends it.
+			_: "",
+		});
+
+		let response;
+		try {
+			response = await fetch(url, {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: body.toString(),
+			});
+		} catch (err) {
+			return { ok: false, reason: "network", message: String(err), url };
+		}
+
+		if (!response.ok) return { ok: false, reason: "http", status: response.status, url };
+
+		// A TRIRIGA that has logged the session out answers the post with a
+		// login page rather than an error, so the shape of the answer is what
+		// says whether this worked.
+		let answer;
+		try {
+			answer = await response.json();
+		} catch (err) {
+			return { ok: false, reason: "not-json", url };
+		}
+
+		const echoed = answer && answer.WF_INSTANCE_SAVE;
+		if (echoed !== target) return { ok: false, reason: "refused", echoed, url };
+
+		const select = document.getElementById("wfInstanceRecordingMode");
+		if (select && select.tagName === "SELECT") select.value = target;
+
+		return { ok: true, echoed, url };
+	}
+
+	// ------------------------------------------------------------- the API
+
+	/**
+	 * Whether a URL is one of the TRIRIGA environments this extension knows.
+	 *
+	 * The patterns come from the manifest's own content scripts rather than
+	 * from a list in here, so adding an environment there turns the popup on
+	 * for it too.
+	 *
+	 * @param {string} url - The tab's URL
+	 * @returns {boolean} True when a content script would run on it
+	 */
+	function isTririga(url) {
+		let scripts;
+		try {
+			scripts = chrome.runtime.getManifest().content_scripts || [];
+		} catch (err) {
+			return false;
+		}
+
+		return scripts.some((script) =>
+			(script.matches || []).some((pattern) => {
+				const parts = pattern.match(/^(\*|https?|file|ftp):\/\/([^/]+)(\/.*)$/);
+				if (!parts) return false;
+				const [, scheme, hostPattern, pathPattern] = parts;
+				// `*` is escaped along with the rest and put back as `.*`
+				// below; leaving it out here would compile the `/*` that ends
+				// every match pattern as "zero or more slashes", which matches
+				// the host root and nothing under it.
+				const escape = (text) => text.replace(/[.+?^${}()|[\]\\*]/g, "\\$&");
+				const host =
+					hostPattern === "*"
+						? "[^/]+"
+						: hostPattern.startsWith("*.")
+							? `(?:[^/]+\\.)?${escape(hostPattern.slice(2))}`
+							: escape(hostPattern);
+				const source =
+					`^${scheme === "*" ? "https?" : scheme}://${host}` +
+					`${escape(pathPattern).replace(/\\\*/g, ".*")}$`;
+				try {
+					return new RegExp(source).test(url);
+				} catch (err) {
+					return false;
+				}
+			})
+		);
+	}
+
+	/**
+	 * Looks at the tab the user is on and works out what can be done there.
+	 *
+	 * @returns {Promise<object>} `{ found: true, ... }` with where to write
+	 *   and, when the tab is showing the Admin Console, the mode in force;
+	 *   or `{ found: false, reason }`
+	 */
+	async function read() {
+		let tab;
+		try {
+			[tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+		} catch (err) {
+			return { found: false, reason: "no-tab" };
+		}
+		if (!tab || typeof tab.id !== "number") return { found: false, reason: "no-tab" };
+		if (!isTririga(tab.url || "")) return { found: false, reason: "not-tririga" };
+
+		let frames;
+		try {
+			frames = await chrome.scripting.executeScript({
+				target: { tabId: tab.id, allFrames: true },
+				func: probeFrame,
+			});
+		} catch (err) {
+			return { found: false, reason: "no-access", message: String(err) };
+		}
+
+		const seen = frames.filter((frame) => frame && frame.result).map((frame) => ({
+			frameId: frame.frameId,
+			...frame.result,
+		}));
+		if (!seen.length) return { found: false, reason: "no-access" };
+
+		// The frame showing the Admin Console if the tab has one, because it
+		// is the only frame that can say what the mode currently is.
+		// Otherwise any frame that knows the application's path prefix.
+		const console_ = seen.find((frame) => frame.mode !== null);
+		const based = seen.find((frame) => frame.base);
+		const chosen = console_ || based || seen[0];
+		if (!chosen.base && !(console_ && console_.base)) {
+			return { found: false, reason: "no-base", host: chosen.host };
+		}
+
+		const modes =
+			console_ && console_.options && console_.options.length
+				? console_.options.map((option) => ({ ...option, label: option.full }))
+				: MODES.map((mode) => ({ ...mode }));
+
+		return {
+			found: true,
+			tabId: tab.id,
+			frameId: chosen.frameId,
+			base: chosen.base,
+			host: chosen.host,
+			// Null when the tab is not showing the Admin Console, which is
+			// the usual case and is not a failure: the mode can still be set,
+			// it just cannot be reported first.
+			mode: console_ ? console_.mode : null,
+			modes,
+		};
+	}
+
+	/**
+	 * Sets the mode on the environment the popup is pointed at.
+	 *
+	 * @param {{ tabId: number, frameId: number, base: string }} where - From
+	 *   `read`
+	 * @param {string} target - The mode value to set
+	 * @returns {Promise<object>} What happened, for the popup to report
+	 */
+	async function write(where, target) {
+		let results;
+		try {
+			results = await chrome.scripting.executeScript({
+				target: { tabId: where.tabId, frameIds: [where.frameId] },
+				func: postMode,
+				args: [where.base, target],
+			});
+		} catch (err) {
+			return { ok: false, reason: "lost", message: String(err) };
+		}
+
+		const result = results && results[0] && results[0].result;
+		return result || { ok: false, reason: "no-result" };
+	}
+
+	globalThis.triChromeToolsAdmin = { MODES, modeLabel, isDangerous, isTririga, read, write };
+})();

@@ -45,6 +45,10 @@
 	--border: var(--neutral-300);
 	--focus: var(--violet-500);
 	--success: #1f7a4d;
+	--warn-text: #7a4b00;
+	--warn-bg: #fdf3e2;
+	--warn-border: #e8c98a;
+	--danger: #a01b35;
 
 	/*
 	 * Noto Sans is the brand face. It is not bundled, so on a machine
@@ -143,6 +147,39 @@ svg {
 }
 
 /*
+ * A button that is off because pressing it would do nothing, not because
+ * something is broken: the panel's Apply sits like this whenever the
+ * selection is the value already in force.
+ */
+
+.btn:disabled {
+	background: var(--neutral-300);
+	color: var(--neutral-0);
+	cursor: default;
+}
+
+.btn:disabled:hover {
+	background: var(--neutral-300);
+}
+
+.btn:disabled:active {
+	transform: none;
+}
+
+/* The second button on a panel, which should not compete with the first. */
+
+.btn-quiet {
+	background: var(--surface);
+	color: var(--text-body);
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.btn-quiet:hover {
+	background: var(--surface-subtle);
+	color: var(--text);
+}
+
+/*
  * Switch, sized to the iOS/macOS control: a 51x31 track with a 27px thumb,
  * which leaves 20px of travel. The input is kept in the layout rather than
  * hidden with `display: none`, so it stays focusable and reachable by a
@@ -236,6 +273,12 @@ svg {
 
 .select:hover {
 	border-color: var(--neutral-400);
+}
+
+.select:disabled {
+	background-color: var(--surface-subtle);
+	color: var(--text-muted);
+	cursor: default;
 }
 
 /* Text field, sized to match the select beside it. */
