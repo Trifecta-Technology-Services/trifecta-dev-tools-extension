@@ -30,12 +30,18 @@
 	// The size that means "do not touch the page".
 	const RESULT_SIZE_OFF = "0";
 
-	// Patterns that mean "every site". Chrome keeps a permission it has
-	// already granted when an update moves it from `host_permissions` to
-	// `optional_host_permissions`, and its own extensions page offers "On all
-	// sites", so the extension can hold one of these without anybody having
-	// asked for it here. Content scripts are never registered against one.
-	const EVERY_SITE = Object.freeze(["*://*/*", "<all_urls>", "http://*/*", "https://*/*"]);
+	// Patterns that mean "every site". `https://*/*` is the one the manifest
+	// asks for; the others are what a profile may still be carrying from the
+	// build that declared `host_permissions: <all_urls>`, because Chrome keeps
+	// a permission it has already granted when an update makes it optional.
+	// Chrome's own extensions page can grant "On all sites" too. Content
+	// scripts are never registered against any of them.
+	const EVERY_SITE = Object.freeze([
+		"https://*/*",
+		"*://*/*",
+		"<all_urls>",
+		"http://*/*",
+	]);
 
 	// Sizes offered on the settings page. TRIRIGA's own dropdown lists 10,
 	// 20, 50 and 100, but the server honours whatever number is posted, so

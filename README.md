@@ -297,10 +297,13 @@ change all your data on all websites" warning against it.
 
 A TRIRIGA environment is added by its address on the settings page, under
 `TRIRIGA sites`. `options.js` turns what was typed into a single origin
-pattern, keeping the scheme, host and port and refusing a wildcard host, then
-calls `chrome.permissions.request()` straight from the click: Chrome shows the
-prompt only from the gesture itself, never after an `await`. `Remove` calls
-`chrome.permissions.remove()`, and the access goes with it.
+pattern, keeping the host and port, refusing a wildcard host, and refusing
+anything that is not `https`: a TRIRIGA worth a session is served over TLS, and
+the optional permission the manifest asks for is `https://*/*`, so plain `http`
+could not be granted anyway. It then calls `chrome.permissions.request()`
+straight from the click: Chrome shows the prompt only from the gesture itself,
+never after an `await`. `Remove` calls `chrome.permissions.remove()`, and the
+access goes with it.
 
 The content scripts follow those grants rather than a manifest entry. A
 manifest `content_scripts` block has to name its hosts up front and cannot be
@@ -322,12 +325,29 @@ for one here. Registering content scripts from the grants alone read that as
 So the content scripts are registered from `sites`, each one kept only if
 `chrome.permissions.contains()` still allows it, and an all-sites pattern is
 never registered against. `adminConsole.js` decides whether a tab is TRIRIGA
-the same way. When Chrome is holding a grant wider than the sites that were
-added, the settings page says so and points at `Site access` on the extensions
-page, which is the only place it can be narrowed.
+the same way.
+
+Adding a site also clears an all-sites grant, if one is being held: once a
+named origin has been allowed, the wildcard has nothing left to do, so
+`options.js` calls `chrome.permissions.remove()` on it and then checks with
+`chrome.permissions.contains()` that the named origin survived. Chrome can
+treat the narrow grant as covered by the broad one and drop both together,
+which is why it is checked rather than assumed; if that happens the settings
+page asks for the site to be allowed once more. A grant that is still wider
+than the sites added — because none has been added yet, or because `On all
+sites` was set again — is called out on the settings page, which points at
+`Site access` on the extensions page, the only place it can be narrowed by
+hand.
 
 Registering a content script does not reach into a tab that is already open,
 so reload any TRIRIGA tab after adding a site.
+
+From the popup's side the two failures look the same and read differently. A
+tab whose address it can see, that is simply not on the list, is named and left
+at that. A tab it cannot see at all is the one worth flagging, in red, because
+an allowed site always gives up its URL: that is what a TRIRIGA environment
+nobody has added looks like from the popup, so it says to add the address if
+that is what this is.
 
 ## How the toolbar button is styled
 

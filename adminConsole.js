@@ -170,11 +170,19 @@
 			return { ok: false, reason: "network", message: String(err), url };
 		}
 
+		// An account that is not an administrator is turned away by status
+		// rather than by an answer, which is worth separating from any other
+		// failing status: there is nothing the user can do about it here.
+		if (response.status === 401 || response.status === 403) {
+			return { ok: false, reason: "forbidden", status: response.status, url };
+		}
+
 		if (!response.ok) return { ok: false, reason: "http", status: response.status, url };
 
 		// A TRIRIGA that has logged the session out answers the post with a
-		// login page rather than an error, so the shape of the answer is what
-		// says whether this worked.
+		// login page rather than an error, and one that will not let this
+		// account near the Admin Console can answer with an error page the same
+		// way, so the shape of the answer is what says whether this worked.
 		let answer;
 		try {
 			answer = await response.json();
@@ -256,7 +264,20 @@
 			return { found: false, reason: "no-tab" };
 		}
 		if (!tab || typeof tab.id !== "number") return { found: false, reason: "no-tab" };
-		if (!(await isTririga(tab.url || ""))) return { found: false, reason: "not-tririga" };
+		const url = tab.url || "";
+		if (!(await isTririga(url))) {
+			// Without a grant for the tab's origin Chrome hands back no URL at
+			// all, so "not on the list" and "cannot see it" arrive here looking
+			// the same. Whether there is a URL is what tells them apart, and the
+			// panel says something different for each.
+			let host = "";
+			try {
+				host = url === "" ? "" : new URL(url).host;
+			} catch (err) {
+				host = "";
+			}
+			return { found: false, reason: "not-tririga", host };
+		}
 
 		let frames;
 		try {

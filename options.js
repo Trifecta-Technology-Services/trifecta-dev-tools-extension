@@ -91,29 +91,36 @@
 	/**
 	 * Turns what was typed into a match pattern for one origin.
 	 *
-	 * Takes a bare host, a full address or a deep link, and keeps the scheme,
-	 * host and port, because a TRIRIGA environment often sits on a port. What
-	 * will not parse gives an empty string rather than a pattern that would
-	 * widen the grant, and a wildcard is refused outright: `*` as a host would
-	 * ask Chrome for every site at once.
+	 * Takes a bare host, a full address or a deep link, and keeps the host and
+	 * port, because a TRIRIGA environment often sits on a port. A bare host is
+	 * read as https.
+	 *
+	 * https only. The manifest's optional permission is the https wildcard, so
+	 * Chrome would refuse an `http:` origin anyway, and a TRIRIGA session is
+	 * not worth carrying over plain http. A wildcard host is refused outright:
+	 * a bare asterisk would ask for every site at once.
 	 *
 	 * @param {string} value - What is in the box
-	 * @returns {string} A pattern such as `https://tririga.example.com/*`, or ""
+	 * @returns {{pattern: string, problem: string}} One of the two is set
 	 */
 	function originPattern(value) {
 		const typed = value.trim();
-		if (typed === "") return "";
+		if (typed === "") return { pattern: "", problem: "Enter a TRIRIGA address" };
 
 		let address;
 		try {
-			address = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`);
+			address = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`);
 		} catch (err) {
-			return "";
+			return { pattern: "", problem: "That is not an address" };
 		}
 
-		if (address.protocol !== "https:" && address.protocol !== "http:") return "";
-		if (address.hostname === "" || address.hostname.includes("*")) return "";
-		return `${address.protocol}//${address.host}/*`;
+		if (address.protocol !== "https:") {
+			return { pattern: "", problem: "Only https addresses can be added" };
+		}
+		if (address.hostname === "" || address.hostname.includes("*")) {
+			return { pattern: "", problem: "Name one environment, not a wildcard" };
+		}
+		return { pattern: `https://${address.host}/*`, problem: "" };
 	}
 
 	/**
@@ -192,9 +199,9 @@
 	 * function.
 	 */
 	function addHost() {
-		const pattern = originPattern(hostInput.value);
-		if (pattern === "") {
-			flash("That is not an address");
+		const { pattern, problem } = originPattern(hostInput.value);
+		if (problem !== "") {
+			flash(problem);
 			return;
 		}
 
@@ -213,13 +220,52 @@
 					await settings.save({ sites: [...sites, pattern].sort() });
 				}
 				hostInput.value = "";
+				const kept = await dropEverySiteGrant(pattern);
 				await renderHosts();
-				flash("Added");
+				flash(kept ? "Added" : "Added. Allow it once more to finish.");
 			})
 			.catch((err) => {
 				console.error("Trifecta Developer Tools: could not add the site", err);
 				flash("Could not add the site");
 			});
+	}
+
+	/**
+	 * Takes away a leftover grant of every site, now that a named one stands in
+	 * its place. The first site added is what clears it.
+	 *
+	 * Chrome holds granted patterns as a set, so removing the wide one should
+	 * leave the narrow one standing. That is checked rather than assumed: if
+	 * the narrow grant went with it, the caller says so, and asking again now
+	 * prompts properly, because there is no wide grant left to cover it.
+	 *
+	 * @param {string} site - The site just added
+	 * @returns {Promise<boolean>} False when that site lost its access
+	 */
+	async function dropEverySiteGrant(site) {
+		let broad = [];
+		try {
+			const granted = await chrome.permissions.getAll();
+			broad = (granted.origins || []).filter((origin) =>
+				settings.EVERY_SITE.includes(origin)
+			);
+		} catch (err) {
+			return true;
+		}
+		if (broad.length === 0) return true;
+
+		try {
+			await chrome.permissions.remove({ origins: broad });
+		} catch (err) {
+			console.warn("Trifecta Developer Tools: the wide grant could not be removed", err);
+			return true;
+		}
+
+		try {
+			return await chrome.permissions.contains({ origins: [site] });
+		} catch (err) {
+			return true;
+		}
 	}
 
 	/**

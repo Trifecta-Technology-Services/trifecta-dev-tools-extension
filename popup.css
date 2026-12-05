@@ -203,3 +203,19 @@ body {
 	min-height: 40px;
 	font-size: 13.5px;
 }
+
+/* The note turns into a warning when the panel cannot see the tab at all,
+   which is what an unallowed TRIRIGA site looks like from here. A tab we can
+   read and simply do not have on the list is not a problem, so it stays
+   plain. */
+.note.is-warn {
+	padding: 10px 12px;
+	border: 1px solid var(--warn-border);
+	border-radius: var(--radius-md);
+	background: var(--warn-bg);
+	color: var(--warn-text);
+}
+
+.note.is-warn .note-title {
+	color: var(--danger);
+}

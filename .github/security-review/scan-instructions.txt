@@ -4,7 +4,7 @@ What the security review looks for in triChromeTools, and what it leaves out. `.
 
 Trifecta Developer Tools: a Chrome Manifest V3 extension of TRIRIGA tools for developers, in plain JavaScript with no build step and no dependencies. Developers load it unpacked. It runs in their browser, on TRIRIGA pages, with their TRIRIGA session.
 
-- `manifest.json`: the `storage`, `scripting` and `alarms` permissions, no host permissions at all, and `optional_host_permissions` of `*://*/*`. There is no `content_scripts` block: `background.js` registers the content scripts at run time, in every frame (`allFrames`), against the origins the user has allowed on the settings page.
+- `manifest.json`: the `storage`, `scripting` and `alarms` permissions, no host permissions at all, and `optional_host_permissions` of `https://*/*`. There is no `content_scripts` block: `background.js` registers the content scripts at run time, in every frame (`allFrames`), against the origins the user has allowed on the settings page.
 - `content.js`: on the Report Manager (`reportTemplateFrameSet.jsp`), builds a `Columns to User Filters` button in TRIRIGA's toolbar by mirroring a native button's computed style (`stripBindings` removes inline handlers and links from cloned nodes), and asks the service worker to run the copy.
 - `background.js`: the service worker. On its one message, `copyColumnsToUserFilters`, it injects one fixed, self-contained function into the main world of the document that sent the message (`chrome.scripting.executeScript` with `world: "MAIN"`, targeting `sender.documentId` before `sender.frameId`). That function drives TRIRIGA's own Columns and Filters tabs and page functions, and returns a result object.
 - `resultSize.js`: on TRIRIGA list pages, raises the results-per-page default by setting TRIRIGA's hidden `resultSize` field and dispatching `change`, so TRIRIGA's own handler posts the form with its security token. A record per list in the page's `sessionStorage` (`pending`, `refused`, `chosen`) stops it posting again on every load.
@@ -44,7 +44,7 @@ Nothing in this repository is left out.
 
 # What not to report
 
-1. The `*://*/*` entry in `optional_host_permissions`, on its own: nothing is granted by it until the developer allows an origin. A change that asks for more than the one origin they typed, or that registers content scripts against anything wider than the granted origins, still counts.
+1. The `https://*/*` entry in `optional_host_permissions`, on its own: nothing is granted by it until the developer allows an origin. A change that asks for more than the one origin they typed, or that registers content scripts against anything wider than the granted origins, still counts.
 2. What a TRIRIGA page's own scripts can do to that page or to TRIRIGA: they already own its main world. Report a path only when page content gains something it didn't have, such as the extension's messages, storage, other tabs or other sites.
 3. Denial of service, except the reload loop above.
 4. A missing hardening measure or best practice with no concrete attack behind it.

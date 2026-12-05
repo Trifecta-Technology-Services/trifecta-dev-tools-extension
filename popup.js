@@ -16,6 +16,8 @@
 	const keep = globalThis.triChromeToolsKeepAlive;
 
 	const note = document.getElementById("note");
+	const noteTitle = document.getElementById("note-title");
+	const noteBody = document.getElementById("note-body");
 
 	const stay = document.getElementById("stay");
 	const stayOn = document.getElementById("stay-on");
@@ -44,8 +46,11 @@
 	// Why a write did not land, in the panel's words.
 	const FAILURES = Object.freeze({
 		network: "The environment could not be reached.",
+		forbidden: "TRIRIGA would not allow it: this account has no admin rights here.",
+		// Both reasons answer the same way, and the panel cannot tell them
+		// apart, so it says so rather than guessing at one.
 		"not-json":
-			"TRIRIGA sent back a page rather than an answer, so the session has probably timed out.",
+			"TRIRIGA sent back a page rather than an answer, so either the session has timed out or this account has no admin rights here.",
 		lost: "The page navigated while saving.",
 		"no-result": "The page sent no answer back.",
 	});
@@ -130,7 +135,7 @@
 	 */
 	function failure(wrote) {
 		if (wrote.reason === "http") {
-			return `TRIRIGA answered ${wrote.status}. You may not have admin rights here.`;
+			return `TRIRIGA answered ${wrote.status}, so the mode was not changed.`;
 		}
 		if (wrote.reason === "refused") {
 			const kept = modes.find((one) => one.value === wrote.echoed);
@@ -191,9 +196,9 @@
 		say("Saving…");
 
 		const wrote = await admin.write(where, target);
-		mode.disabled = false;
 
 		if (wrote.ok) {
+			mode.disabled = false;
 			// The servlet echoes the value it accepted, so this is the
 			// environment's word rather than ours, and the mode is known from
 			// here on even on a page that could not read it to begin with.
@@ -203,8 +208,45 @@
 			return;
 		}
 
-		sync();
 		say(failure(wrote), "bad");
+
+		// Nothing is gained by handing the control back to an account the
+		// environment has just refused: the answer will not be different next
+		// time, and a live Apply button invites the user to find that out.
+		if (wrote.reason === "forbidden") return;
+
+		mode.disabled = false;
+		sync();
+	}
+
+	/**
+	 * Shows the note, and says which of the two situations it is.
+	 *
+	 * A tab we can read that is simply not on the list is no problem: the host
+	 * is named and left at that. A tab we cannot read at all is the one worth
+	 * flagging, because an allowed site always gives its URL, so this is what
+	 * a TRIRIGA environment nobody has added looks like from here.
+	 *
+	 * @param {object} answer - From `admin.read`, with `found` false
+	 */
+	function showNote(answer) {
+		const host = answer && answer.host;
+
+		if (host) {
+			noteTitle.textContent = `${host} is not on your TRIRIGA list`;
+			noteBody.textContent =
+				"Add it below if it is a TRIRIGA environment. Until then the tools " +
+				"leave this page alone.";
+			note.classList.remove("is-warn");
+		} else {
+			noteTitle.textContent = "This tab cannot be read";
+			noteBody.textContent =
+				"If this is a TRIRIGA environment, open the settings below and add " +
+				"its address: nothing here can see the page until you do.";
+			note.classList.add("is-warn");
+		}
+
+		note.hidden = false;
 	}
 
 	/** Looks at the active tab and shows the control if it is TRIRIGA. */
@@ -212,7 +254,7 @@
 		const answer = await admin.read();
 
 		if (!answer.found) {
-			note.hidden = false;
+			showNote(answer);
 			return;
 		}
 
@@ -288,6 +330,6 @@
 
 	start().catch((err) => {
 		console.error("Trifecta Developer Tools: could not read the environment", err);
-		note.hidden = false;
+		showNote({});
 	});
 })();
