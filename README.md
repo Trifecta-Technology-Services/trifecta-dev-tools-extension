@@ -476,4 +476,9 @@ dropdown to find.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+The code may be used, changed and redistributed under those terms, by anyone,
+including commercially. The Trifecta name and the Trifecta mark in `icons/`
+are not part of that: section 6 grants no trademark rights, so a fork carries
+its own name.

@@ -1,4 +1,5 @@
-// Copyright (c) 2025 Trifecta Technology Services Ltd. All rights reserved.
+// Copyright 2025 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // background.js (service worker)
 // MV3 service worker entry. Uses module syntax if needed.
 
