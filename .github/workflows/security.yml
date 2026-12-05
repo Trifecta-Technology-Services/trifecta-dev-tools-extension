@@ -19,8 +19,8 @@ name: Security Review
 #   runners are not the sandbox the skill needs before it runs target code, so a lead that only running the code
 #   could settle stays "needs validation". Claude can write only inside the audit's own folder, and run only the
 #   skill's two validators.
-# - The rules come from the base branch's scan-instructions.txt, so a pull request can't rewrite the rules it is
-#   reviewed under.
+# - The rules come from the base branch's scan-instructions.txt (or the default branch's, when the base branch was
+#   cut before it existed), so a pull request can't rewrite the rules it is reviewed under.
 # - Where the repository also runs Claude Code Review (claude-code-review.yml), this job waits up to 20 minutes for
 #   its review of the same commit, reads what it posted, and doesn't post the same finding again.
 # - The check is red while the audit has a confirmed High or Critical finding, when the review posted no summary for
@@ -140,6 +140,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CONTEXT_DIR: ${{ runner.temp }}/claude-security
           AUDIT_ROOT: ${{ runner.temp }}/security-audit
@@ -148,10 +149,15 @@ jobs:
           rm -rf "$CONTEXT_DIR" "$AUDIT_ROOT"
           mkdir -p "$CONTEXT_DIR" "$AUDIT_ROOT"
 
-          # The base branch's rules, not the pull request's.
-          if ! git show "origin/$BASE_REF:.github/security-review/scan-instructions.txt" \
-              > "$CONTEXT_DIR/scan-instructions.txt"; then
-            echo "::error::origin/$BASE_REF has no .github/security-review/scan-instructions.txt, so there are no rules to review against."
+          # The base branch's rules, not the pull request's. A pull request into a branch that was cut before the
+          # rules existed (a stacked feature branch) uses the default branch's copy instead.
+          rules=.github/security-review/scan-instructions.txt
+          if git show "origin/$BASE_REF:$rules" > "$CONTEXT_DIR/scan-instructions.txt" 2>/dev/null; then
+            echo "Rules: origin/$BASE_REF"
+          elif git show "origin/$DEFAULT_BRANCH:$rules" > "$CONTEXT_DIR/scan-instructions.txt" 2>/dev/null; then
+            echo "::notice::origin/$BASE_REF has no $rules. Using origin/$DEFAULT_BRANCH's copy."
+          else
+            echo "::error::Neither origin/$BASE_REF nor origin/$DEFAULT_BRANCH has $rules, so there are no rules to review against. The pull request that adds them can't be reviewed under them; the review runs on the pull requests after it is merged."
             exit 1
           fi
 
@@ -179,8 +185,20 @@ jobs:
           if [ -n "$last" ] && [ "$last" != "$HEAD_SHA" ] \
               && git cat-file -e "${last}^{commit}" 2>/dev/null \
               && git merge-base --is-ancestor "$last" "$HEAD_SHA"; then
-            artifact_id=$(gh api "repos/$REPO/actions/artifacts?name=security-audit-pr$PR-$last&per_page=10" \
-              --jq '[.artifacts[] | select(.expired | not)][0].id // empty' 2>/dev/null || true)
+            # Only files that this workflow uploaded for that commit count. Any workflow on a branch can upload an
+            # artifact with the same name, and its findings.json would otherwise be carried forward.
+            artifact=$(gh api "repos/$REPO/actions/artifacts?name=security-audit-pr$PR-$last&per_page=10" \
+              --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_sha == \"$last\")][0] | \"\(.id) \(.workflow_run.id)\"" \
+              2>/dev/null || true)
+            artifact_id=""
+            if [[ "$artifact" =~ ^([0-9]+)\ ([0-9]+)$ ]]; then
+              run_path=$(gh api "repos/$REPO/actions/runs/${BASH_REMATCH[2]}" --jq '.path' 2>/dev/null || true)
+              if [ "$run_path" = .github/workflows/security.yml ]; then
+                artifact_id=${BASH_REMATCH[1]}
+              else
+                echo "::warning::The files named for the audit of $last were uploaded by ${run_path:-an unknown workflow}, not security.yml. Ignoring them."
+              fi
+            fi
             if [ -n "$artifact_id" ] \
                 && gh api "repos/$REPO/actions/artifacts/$artifact_id/zip" > "$CONTEXT_DIR/prior-run.zip" \
                 && unzip -q "$CONTEXT_DIR/prior-run.zip" -d "$AUDIT_ROOT/prior-run" \

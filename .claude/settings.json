@@ -4,27 +4,28 @@
       "source": {
         "source": "github",
         "repo": "DietrichGebert/ponytail",
-        "ref": "v5.3.3"
+        "ref": "7801d061243d7b753bad0e0b3c057cd250b11755"
       }
     },
     "mattpocock": {
       "source": {
         "source": "github",
         "repo": "mattpocock/skills",
-        "ref": "v1.3.2"
+        "ref": "d1478fcb140db0b93c0c8df17bcfd311844749d0"
       }
     },
     "impeccable": {
       "source": {
         "source": "github",
         "repo": "pbakaus/impeccable",
-        "ref": "skill-v4.13.2"
+        "ref": "179c3919db60d1b097268e241c96cd198698a929"
       }
     },
     "hallmark": {
       "source": {
         "source": "github",
-        "repo": "Nutlope/hallmark"
+        "repo": "Nutlope/hallmark",
+        "ref": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92"
       }
     }
   },
