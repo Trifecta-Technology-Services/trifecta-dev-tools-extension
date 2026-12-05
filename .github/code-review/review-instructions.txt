@@ -1,0 +1,81 @@
+What the code review checks in trifecta-developer-tools-ext. `.github/workflows/claude-code-review.yml` gives Claude the base branch's copy of this file, so a pull request that changes it is reviewed under the rules as they were before. The workflow adds the checks every repository gets (security, secrets and workflows) and the review method; this file says what is particular to this repository.
+
+# The repository
+
+Trifecta Developer Tools: a Chrome MV3 extension of IBM TRIRIGA tools for developers, plain JavaScript with no
+build step or dependencies, Apache-2.0 and being made public. All files sit at the root: the worker
+`background.js`, the content scripts it registers (`content.js`, `resultSize.js`, `content.css`), the popup
+(`popup.*`, `adminConsole.js`, `keepAlive.js`), `options.*`, and the shared `settings.js` and `theme.css`.
+
+# Read first
+
+`README.md` (each feature, its permissions and contracts; above all "One TRIRIGA site at a time"), `manifest.json`,
+`NOTICE` and `.github/security-review/scan-instructions.txt`.
+
+# Checklist
+
+**Public repository.** Everything committed is public. Flag anything client-specific: client names, TRIRIGA
+hostnames, internal URLs, Jira keys, user names, credentials, and screenshots, HAR files, logs or fixtures with
+record data. Examples use `example.com`. No packed build (`*.crx`), never a signing key (`*.pem`); copied code
+needs an Apache-2.0-compatible licence.
+
+**Permissions and reach.** Today: `storage`, `scripting`, `alarms`; `optional_host_permissions` of `https://*/*`;
+no `host_permissions` or `content_scripts`. `options.js` turns one typed address into one https origin (no wildcard
+host) and requests it straight from the click (an `await` first and Chrome drops the prompt). The `sites` setting
+says which grants are TRIRIGA: `syncContentScripts()` registers content scripts only for `sites` still granted,
+never an `EVERY_SITE` pattern, and `isTririga` goes by `sites`. Working from grants instead is a finding: a held
+all-sites grant (`On all sites`, or one kept from the old `<all_urls>` build) would reach every page. So is a new
+permission (`debugger` was dropped on purpose), `host_permissions`, a wider request, `match_about_blank`,
+`match_origin_as_fallback`, `externally_connectable`, `web_accessible_resources`, `storage.session.setAccessLevel`
+or a looser CSP, unless the pull request says why and the README's Permissions sections match.
+
+**Messages and injection.** `background.js` answers `copyColumnsToUserFilters` with one fixed function in the
+sender's document (main world, `documentId` before `frameId`). Flag code, a function, file, selector, tab, frame or
+URL taken from the message, not `sender`; `onMessageExternal` or `onConnectExternal`; a page-to-content-script
+bridge (`postMessage`, DOM events, attributes) without `event.origin` and `event.source` checks. The keep-alive
+listener in `keepAlive.js`, and any handler like it that injects into tabs by origin, accepts only the extension's
+own pages (no `sender.tab`, `sender.url` under `chrome.runtime.getURL("")`) and only an origin in `sites`.
+
+**Page data and the DOM.** Everything from a TRIRIGA page is untrusted, including injected functions' results and
+the Admin Console HTML `probeSettingsPage` parses with `DOMParser`. It reaches the DOM as text (`textContent`,
+`title`), never `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function` or a
+string `setTimeout`; cloned page nodes go through `stripBindings`. The toolbar button carries none of TRIRIGA's
+classes, ids or attributes and stops its events in the capture phase.
+
+**Requests with the TRIRIGA session.** Three, injected into a TRIRIGA tab so they are same-origin, under a `<base>`
+read from the tab: the `POST` to `admin/wf/wf-config-servlet` (server-wide workflow logging, only on a click), the
+read-only `GET` of `admin/wfAgentSetting.jsp`, and the keep-alive `GET` of the inert
+`triChromeTools-keep-alive.jsp` every four minutes. Flag another host or path, a request from the worker, a shorter
+interval, a new endpoint without a README contract, a write without a click, or reading the session cookie, the
+`tririgaSecurity` token or a credential. `resultSize.js` keeps its `sessionStorage` guard (`pending`, `refused`,
+`chosen`), or lists post in a loop. The `Stay signed in` switches live in `storage.session`, off again at every
+sign in. No credentials, tokens, user names or record data in `chrome.storage`, the page's `sessionStorage` or the
+console.
+
+**MV3 lifecycle and correctness.** Listeners go on synchronously at top level, no state in worker globals, timers
+on `chrome.alarms`. The two `runtime.onMessage` listeners each ignore the other's action; only one answering later
+returns `true`. Injected functions are serialised and close over nothing. `settings.js` and `keepAlive.js` are
+module imports and classic scripts at once, so they stay IIFEs setting `globalThis`, loaded first. Also: unhandled
+rejections from `chrome.*` and `fetch`, `response.json()` on a login page, unchecked `querySelector`.
+
+**Moved or renamed code.** Search at HEAD for the old name in `manifest.json`, `CONTENT_SCRIPTS` and the `import`s
+in `background.js`, the tags in `popup.html` and `options.html`, `README.md` and the scan instructions. The
+identifiers the README keeps under the old name, and the `triChromeTools.stay:` keys, are never renamed.
+
+**Extension pages.** `popup.html` and `options.html` load only local files; `theme.css` mirrors
+trifectatech.co.uk's `tokens.css` (changed there first). Labels, `role="status"` lines and keyboard use (search:
+`/`, `Escape`) stay.
+
+**Tests and docs.** There are no tests; testing is by loading the extension in Chrome, so a missing test is a
+Suggestion, not a finding. `README.md` (features, settings defaults, permissions and what a broad grant costs,
+contracts) and the scan instructions match the code. Bump `version` in `manifest.json` when publishing.
+
+# Extra tags
+
+**MV3**, **Public**, **Accessibility**.
+
+# What the review can't check
+
+There is no CI build or test; `security.yml` runs the security audit. Behaviour needs Chrome with the extension
+loaded unpacked and a TRIRIGA environment (Report Manager, list pages, Admin Console, sign-in and sign-out);
+permission prompts and Chrome's `Site access` need a real browser profile.
