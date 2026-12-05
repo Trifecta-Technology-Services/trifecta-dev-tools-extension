@@ -6,7 +6,7 @@ name: Security Review
 #
 # This file is the same in every repository that runs the review. What is particular to a repository (what it is,
 # who can attack it, what to look for, what to leave out) is in .github/security-review/scan-instructions.txt. To
-# change the review everywhere, change this file in a sibling repository and copy it to the others.
+# change the review everywhere, change the canonical copy and copy it to the others.
 #
 # - The audit uses the skill's full audit mode, scoped to the pull request, with the `quick` profile and a budget of
 #   agent calls (AUDIT_BUDGET). It writes findings.json, the coverage ledger and its reports outside the checkout,
@@ -61,7 +61,12 @@ jobs:
     # Not on runs Dependabot starts. Such a run gets only Dependabot secrets, so it has no token to review with.
     # github.actor is whoever started the run, not the pull request's author: a person's push to a Dependabot branch
     # does start this job.
-    if: ${{ github.actor != 'dependabot[bot]' && !github.event.pull_request.draft }}
+    # Not on a pull request from a fork. GitHub hands such a run no secrets, so it has no token to review with
+    # either, and an outsider cannot start an audit by opening a pull request.
+    if: >-
+      ${{ github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+      && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:

@@ -445,4 +445,4 @@ dropdown to find.
 
 ## License
 
-MIT (replace as needed)
+MIT. See [LICENSE](LICENSE).
