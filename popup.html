@@ -26,6 +26,30 @@
 			</p>
 
 			<!--
+				Stay signed in. Not a stored preference either, but for the
+				opposite reason to the card below: it is meant to be off again at
+				every sign in, so nothing about it is kept past this browser
+				session.
+			-->
+			<section id="stay" hidden>
+				<div class="row">
+					<div class="row-copy">
+						<h2 class="row-title" id="stay-label">Stay signed in</h2>
+						<p class="row-desc">
+							Holds this session open while a tab is on it. Off again at
+							the next sign in.
+						</p>
+					</div>
+					<label class="switch">
+						<input type="checkbox" id="stay-on" aria-labelledby="stay-label" />
+						<span class="track" aria-hidden="true"></span>
+						<span class="thumb" aria-hidden="true"></span>
+					</label>
+				</div>
+				<p class="status" id="stay-status" role="status" aria-live="polite" hidden></p>
+			</section>
+
+			<!--
 				Workflow logging. Unlike the settings, this is not a stored
 				preference: it writes to the TRIRIGA environment in the tab behind
 				this panel, where it applies to everyone using it.
@@ -49,9 +73,9 @@
 				<p class="status" id="wf-status" role="status" aria-live="polite" hidden></p>
 			</section>
 
-			<p class="note muted" id="wf-note" hidden>
-				<strong class="note-title">Workflow logging</strong>
-				Open a TRIRIGA page in this tab to set it from here.
+			<p class="note muted" id="note" hidden>
+				<strong class="note-title">No TRIRIGA page in this tab</strong>
+				Open one to stay signed in, or to set workflow logging from here.
 			</p>
 
 			<button class="btn btn-quiet open-settings" id="open-settings" type="button">
@@ -67,6 +91,7 @@
 		</div>
 
 		<script src="settings.js"></script>
+		<script src="keepAlive.js"></script>
 		<script src="adminConsole.js"></script>
 		<script src="popup.js"></script>
 	</body>

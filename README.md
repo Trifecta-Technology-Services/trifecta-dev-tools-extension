@@ -4,8 +4,9 @@ TRIRIGA tools for developers. Manifest V3, plain JavaScript, no bundler.
 
 The extension is named `Trifecta Developer Tools` in Chrome and logs under
 that name too, so `Trifecta Developer Tools:` is what to search the console
-for. The repository and the unpacked folder are still `triChromeTools`, as
-are the internal identifiers that would break something if they moved:
+for. The repository is `trifecta-developer-tools-ext`. The unpacked folder is
+still `triChromeTools`, as are the internal identifiers that would break
+something if they moved:
 `globalThis.triChromeToolsSettings`, the `data-trichrometools-revealed`
 attribute and the `triChromeTools.resultSize` session key.
 
@@ -15,6 +16,8 @@ attribute and the `triChromeTools.resultSize` session key.
     opens the settings in a new tab
 -   Workflow logging control in the popup (`adminConsole.js`), which sets the
     Admin Console's workflow instance recording mode from any TRIRIGA page
+-   `Stay signed in` switch in the popup (`keepAlive.js`), which holds a TRIRIGA
+    session open while a tab is on it, and is off again at every sign in
 -   Settings page (`options.html`) styled with the Trifecta design tokens
 -   Background service worker (`background.js`)
 -   Content script (`content.js`) that adds a `Columns to User Filters` button to the TRIRIGA Report Manager toolbar
@@ -163,6 +166,106 @@ No new permissions were needed. `scripting` was already there for the Report
 Manager, and `host_permissions: <all_urls>` is what makes `chrome.tabs.query`
 return the active tab's URL and lets the probe reach its frames.
 
+## Stay signed in
+
+A switch in the popup, per environment, that stops TRIRIGA signing you out
+while you are in another window. It is deliberately not a setting: it defaults
+to off at every sign in, so a session is never held open by something you
+turned on last week and forgot about.
+
+### Off again at every sign in
+
+Three things put it back to off, which between them cover every way a session
+ends:
+
+| | |
+| --- | --- |
+| The browser closes | The switch lives in `chrome.storage.session`, which Chrome empties. There is nothing to clear and nothing to get wrong |
+| A tab lands on a login or logout page | `chrome.tabs.onUpdated` sees the path and resets that environment at once |
+| A check finds the session already gone | The switch turns itself off and the popup says why |
+
+Only the last of these is a guarantee. The second is a fast path: it matches a
+whole path segment (`login`, `logout`, `signin`, `signon`, `signoff`, with or
+without an extension) rather than any name beginning with one, because TRIRIGA
+is perfectly capable of serving a `loginHistoryReport.jsp` that has nothing to
+do with signing in, and turning the switch off under someone who is working is
+worse than turning it off a few minutes late. A sign out the pattern does not
+recognise is still caught by the next check.
+
+### How the session is touched
+
+Every four minutes, a `GET` for a path that nothing serves:
+
+```
+GET <base>/triChromeTools-keep-alive.jsp?_=<now>
+```
+
+The inert path is the point. TRIRIGA's session filter sits in front of
+everything in the web application, so the request passes through the filter —
+which is what refreshes the session — without reaching anything that could have
+a side effect. A real endpoint would have to be read as well as counted, and a
+page would cost a page's worth of work. The cost of this is one line in the
+access log every four minutes, carrying the name of the extension that asked
+for it.
+
+What comes back is deliberately **not** read as a verdict on the session,
+beyond the two answers that can only mean one thing:
+
+| Answer | What it means |
+| --- | --- |
+| A redirect to a login page | Signed out: the switch turns itself off and says so |
+| `401` / `403` | Signed out, said plainly |
+| Anything else that answers | The request went through the filter, so the session has just been touched |
+| Nothing at all | The environment could not be reached |
+
+The first version of this read a `404` as proof of being signed in and anything
+else as proof of the opposite. That was wrong, and it showed up the first time
+it met a real environment: how a server answers for a path it does not serve is
+its own business — a `404`, a redirect to a home page, a friendly error page
+with a `200` — and none of those says anything about the session. All of them
+went through the filter, which is the only thing this feature actually needs.
+
+The gap left is a login page *forwarded* rather than redirected, which keeps the
+URL and so looks like any other answer. The switch stays on and goes on asking,
+which is harmless; the sign in that follows puts it back to off.
+
+### Why it runs where it does
+
+The request is made **by the page**, injected into a TRIRIGA tab, not by the
+service worker. A `fetch` from a worker is a cross-site request as far as
+cookies are concerned, so a `SameSite` session cookie would be left behind and
+every check would arrive signed out. From the page it is same-origin and the
+cookie goes with it — the same reason `adminConsole.js` posts from the page.
+It follows that the switch only works while a tab is open on that environment,
+which is the right meaning for "stay signed in" anyway; with no tab open the
+popup says it is waiting for one.
+
+The loop runs on `chrome.alarms` rather than a timer, because neither end of a
+timer survives. MV3 stops the service worker as soon as it goes idle, and a
+timer in the page is throttled and then stopped outright when Chrome freezes a
+background tab — which is exactly the tab this feature is for.
+
+### Talking to the worker
+
+Flipping the switch writes to `chrome.storage.session` **first**, then sends
+the worker a message. That order matters: MV3 has usually stopped the worker by
+the time the popup is opened, and a message is what is certain to start it
+again. The worker also watches the storage area, but only to keep the alarm
+right — whether a write alone is enough to wake it is not something to rest the
+feature on. If the message never lands, the switch is already stored and the
+alarm still picks it up, so the cost is a late first check rather than a switch
+that does nothing.
+
+Nothing comes back by reply. The worker records what each check found in the
+same storage area, and the popup follows it through `onChanged`, so the line
+under the switch keeps up while the panel sits open.
+
+### Permissions
+
+One new permission: `alarms`. Chrome shows no warning for it. `storage` and
+`scripting` were already there, and `host_permissions: <all_urls>` is what lets
+`chrome.tabs.query` find a tab on the environment.
+
 ## Load the extension (Chrome/Edge)
 
 1. Open chrome://extensions
@@ -172,9 +275,11 @@ return the active tab's URL and lets the probe reach its frames.
 
 ## Permissions
 
--   storage (so the settings sync with the Chrome profile)
+-   storage (so the settings sync with the Chrome profile, and so the
+    `Stay signed in` switch has a per-session area to live in)
 -   scripting (so `background.js` can inject into the Report Manager frames, and
     the popup can probe the tab and post the workflow logging servlet)
+-   alarms (so the session check survives the service worker being stopped)
 -   Host permissions: `<all_urls>`
 
 No `debugger` permission is required, so Chrome never shows the "started

@@ -2,6 +2,17 @@
 // background.js (service worker)
 // MV3 service worker entry. Uses module syntax if needed.
 
+// "Stay signed in". Imported rather than inlined because the popup loads the
+// same file as a plain script, which is what keeps the storage key the two of
+// them share in one place. The import is evaluated before this module's body,
+// so the global it defines is there by the time `install` is called below.
+import "./keepAlive.js";
+
+// Registered here, at the top level, because MV3 stops this worker whenever it
+// goes idle and requires every listener to be put back synchronously on each
+// start.
+triChromeToolsKeepAlive.install();
+
 /** Message action sent by content.js when the button is clicked. */
 const ACTION_COPY_COLUMNS = "copyColumnsToUserFilters";
 

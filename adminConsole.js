@@ -114,6 +114,10 @@
 
 		return {
 			host: location.host,
+			// Scheme and host together, which is what the popup needs to
+			// scope the stay signed in switch and what the worker needs to
+			// find a tab on this environment later.
+			origin: location.origin,
 			base: match ? match[1] : null,
 			mode: isSelect ? select.value : null,
 			options: isSelect
@@ -289,6 +293,7 @@
 			frameId: chosen.frameId,
 			base: chosen.base,
 			host: chosen.host,
+			origin: chosen.origin,
 			// Null when the tab is not showing the Admin Console, which is
 			// the usual case and is not a failure: the mode can still be set,
 			// it just cannot be reported first.

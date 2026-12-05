@@ -1,24 +1,37 @@
 // popup.js
 
 // The panel under the toolbar icon. It says what the extension is, opens the
-// settings, and carries the one control that acts on a TRIRIGA environment
-// rather than on this browser.
+// settings, and carries the two controls that belong to the TRIRIGA tab behind
+// it rather than to this browser's stored settings.
 //
 // It deliberately shows no *setting* values. The settings have already been
 // read by the time a page loads, so anything repeated here would be a second
-// place to keep correct. Workflow logging is the other way round: it belongs
-// to the environment in the tab behind the panel, so it is read fresh every
-// time the panel opens, and written straight to that environment.
+// place to keep correct. These two are the other way round, in opposite
+// directions. Workflow logging belongs to the environment itself, so it is
+// read fresh every time the panel opens and written straight there. Stay
+// signed in belongs to this browser session only and is meant to be off again
+// at the next sign in, so it is never stored past the session either.
 (() => {
 	const admin = globalThis.triChromeToolsAdmin;
+	const keep = globalThis.triChromeToolsKeepAlive;
+
+	const note = document.getElementById("note");
+
+	const stay = document.getElementById("stay");
+	const stayOn = document.getElementById("stay-on");
+	const stayStatus = document.getElementById("stay-status");
 
 	const card = document.getElementById("wf");
-	const note = document.getElementById("wf-note");
 	const host = document.getElementById("wf-host");
 	const mode = document.getElementById("wf-mode");
 	const warn = document.getElementById("wf-warn");
 	const apply = document.getElementById("wf-apply");
 	const status = document.getElementById("wf-status");
+
+	// The environment the panel is pointed at, which is what scopes the stay
+	// signed in switch: it is per environment, so being signed in to dev for
+	// the afternoon says nothing about test.
+	let origin = null;
 
 	// Where to write, the mode in force, and the modes on offer. `current`
 	// is null on every TRIRIGA page but the Admin Console, because the
@@ -37,16 +50,76 @@
 		"no-result": "The page sent no answer back.",
 	});
 
+	// What the line under the switch says, by what the last check found. Only
+	// the ones worth noticing carry a tone: waiting for a tab to be open is
+	// not a problem, it is just nothing happening yet.
+	const STAY_LINES = Object.freeze({
+		"signed-out": { text: "Turned off: the session had already ended." },
+		"new-session": { text: "Off again for this sign in." },
+		"no-tab": { text: "Waiting for a tab to be open on this environment." },
+		"no-page": { text: "Waiting for a TRIRIGA application page." },
+		network: { text: "The environment could not be reached.", tone: "bad" },
+	});
+
 	/**
-	 * Shows a line under the control.
+	 * Makes the function that writes the line under one control.
 	 *
-	 * @param {string} text - What to say, or "" to clear the line
-	 * @param {string} [tone] - "ok" or "bad", for the colour
+	 * @param {HTMLElement} element - The `p.status` to write into
+	 * @returns {function(string, string=): void} Takes the text, and "ok" or
+	 *   "bad" for the colour
 	 */
-	function say(text, tone) {
-		status.textContent = text;
-		status.className = tone ? `status is-${tone}` : "status";
-		status.hidden = !text;
+	function liner(element) {
+		return (text, tone) => {
+			element.textContent = text;
+			element.className = tone ? `status is-${tone}` : "status";
+			element.hidden = !text;
+		};
+	}
+
+	const say = liner(status);
+	const sayStay = liner(stayStatus);
+
+	/**
+	 * The time of day a check happened, for the line under the switch.
+	 *
+	 * @param {number} at - Epoch milliseconds
+	 * @returns {string} The local time, or a vaguer phrase if it will not read
+	 */
+	function clock(at) {
+		try {
+			return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+		} catch (err) {
+			return "just now";
+		}
+	}
+
+	/**
+	 * Matches the switch and its line to the state the worker has recorded.
+	 *
+	 * @param {object|null} state - From `keep.read`, or an `onChanged` value
+	 */
+	function showStay(state) {
+		stayOn.checked = Boolean(state && state.on);
+
+		const last = state && state.last;
+		const line = last && STAY_LINES[last.reason];
+		if (line) {
+			sayStay(line.text, line.tone);
+			return;
+		}
+		if (!state || !state.on) {
+			sayStay("");
+			return;
+		}
+		if (!last) {
+			sayStay("Checking…");
+			return;
+		}
+		if (last.ok) {
+			sayStay(`Held open. Last checked ${clock(last.at)}.`);
+			return;
+		}
+		sayStay("The last check did not land.", "bad");
 	}
 
 	/**
@@ -144,8 +217,12 @@
 		}
 
 		where = answer;
+		origin = answer.origin;
 		modes = answer.modes;
 		current = answer.mode;
+
+		showStay(await keep.read(origin));
+		stay.hidden = false;
 
 		host.textContent = answer.host;
 		build();
@@ -171,6 +248,33 @@
 		// tab while the settings tab opens behind it.
 		window.close();
 	});
+
+	stayOn.addEventListener("change", () => {
+		if (!origin) return;
+		// Writing the switch is the whole of it: the worker watches that
+		// storage area, so it hears about this whether or not it happens to be
+		// running, and what it then finds comes back through `onChanged`
+		// below rather than through a reply.
+		sayStay(stayOn.checked ? "Checking…" : "");
+		keep.set(origin, stayOn.checked).catch((err) => {
+			console.error("Trifecta Developer Tools: could not change the switch", err);
+			sayStay("The switch could not be changed.", "bad");
+		});
+	});
+
+	// The first check lands a moment after the switch is flipped, and later
+	// ones while the panel sits open, so the line follows the storage rather
+	// than being written once and left.
+	try {
+		chrome.storage.session.onChanged.addListener((changes) => {
+			if (!origin) return;
+			const change = changes[keep.key(origin)];
+			if (change) showStay(change.newValue);
+		});
+	} catch (err) {
+		// No session storage area to watch. The switch still works; its line
+		// just will not catch up until the panel is opened again.
+	}
 
 	mode.addEventListener("change", sync);
 	apply.addEventListener("click", () => {
