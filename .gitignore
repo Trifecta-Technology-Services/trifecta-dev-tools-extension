@@ -4,3 +4,6 @@ node_modules/
 .env
 dist/
 .vscode/
+
+# Impeccable keeps its per-session cache here; the shared config is tracked.
+.impeccable/hook.cache.json
