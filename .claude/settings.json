@@ -6,9 +6,32 @@
         "repo": "DietrichGebert/ponytail",
         "ref": "v5.3.3"
       }
+    },
+    "mattpocock": {
+      "source": {
+        "source": "github",
+        "repo": "mattpocock/skills",
+        "ref": "v1.3.2"
+      }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable",
+        "ref": "skill-v4.13.2"
+      }
+    },
+    "hallmark": {
+      "source": {
+        "source": "github",
+        "repo": "Nutlope/hallmark"
+      }
     }
   },
   "enabledPlugins": {
-    "ponytail@ponytail": true
+    "ponytail@ponytail": true,
+    "mattpocock-skills@mattpocock": true,
+    "impeccable@impeccable": true,
+    "hallmark@hallmark": true
   }
 }

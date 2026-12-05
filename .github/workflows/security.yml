@@ -217,13 +217,14 @@ jobs:
           # two validators, word for word. Agent lets the audit hand work to its hunters and verifiers, which have
           # the same tools. The deny rules stop git writing files (--output) or reading outside the checkout
           # (--no-index), and gh posting a file's contents.
-          # The audit follows the skill alone, so --settings turns off the Ponytail plugin that the repository's
-          # .claude/settings.json enables for people's sessions. Flag settings outrank project settings; the settings
-          # input above only reaches user settings, which project settings outrank.
+          # The audit follows the skill alone, so --settings turns off the plugins that the repository's
+          # .claude/settings.json enables for people's sessions (Ponytail, Matt Pocock's skills, Impeccable and
+          # Hallmark; Impeccable's hooks would otherwise run its engine after every write). Flag settings outrank
+          # project settings; the settings input above only reaches user settings, which project settings outrank.
           claude_args: |
             --model claude-opus-5-5
             --permission-mode default
-            --settings '{"enabledPlugins":{"ponytail@ponytail":false}}'
+            --settings '{"enabledPlugins":{"ponytail@ponytail":false,"mattpocock-skills@mattpocock":false,"impeccable@impeccable":false,"hallmark@hallmark":false}}'
             --add-dir ${{ runner.temp }}/claude-security
             --add-dir ${{ runner.temp }}/security-audit-skill/skills/security-audit
             --add-dir ${{ runner.temp }}/security-audit
