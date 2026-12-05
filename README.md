@@ -4,11 +4,12 @@ TRIRIGA tools for developers. Manifest V3, plain JavaScript, no bundler.
 
 The extension is named `Trifecta Developer Tools` in Chrome and logs under
 that name too, so `Trifecta Developer Tools:` is what to search the console
-for. The repository is `trifecta-developer-tools-ext`. The unpacked folder is
-still `triChromeTools`, as are the internal identifiers that would break
-something if they moved:
-`globalThis.triChromeToolsSettings`, the `data-trichrometools-revealed`
-attribute and the `triChromeTools.resultSize` session key.
+for. The repository and the unpacked folder are both
+`trifecta-developer-tools-ext`. The internal identifiers that would break
+something if they moved keep the old name: `globalThis.triChromeToolsSettings`,
+the `data-trichrometools-revealed` attribute, the `triChromeTools.keepAlive`
+alarm, the `triChromeTools-keep-alive.jsp` probe path and the
+`triChromeTools.resultSize` session key.
 
 ## Features
 
@@ -271,7 +272,7 @@ One new permission: `alarms`. Chrome shows no warning for it. `storage` and
 1. Open chrome://extensions
 2. Enable "Developer mode" (top-right)
 3. Click "Load unpacked"
-4. Select this folder: `triChromeTools`
+4. Select this folder: `trifecta-developer-tools-ext`
 
 ## Permissions
 
