@@ -270,6 +270,17 @@
 		build();
 		card.hidden = false;
 
+		// The check can only come back refused or unsure, so a plain refusal
+		// is the one state worth acting on. The card is left on screen rather
+		// than hidden, because a control that has quietly gone leaves the user
+		// looking for it; one that is dead with the reason beside it does not.
+		if (answer.admin === false) {
+			mode.disabled = true;
+			apply.disabled = true;
+			say("Workflow logging needs admin rights on this environment, and this account has none.");
+			return;
+		}
+
 		if (current === null) {
 			say("The mode in force is only readable on the Admin Console.");
 		}

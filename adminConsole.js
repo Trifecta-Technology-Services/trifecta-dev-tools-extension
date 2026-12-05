@@ -129,6 +129,56 @@
 		};
 	}
 
+	// ---------------------------------------------------------- admin check
+
+	/**
+	 * Asks whether this account is let into the Admin Console at all.
+	 *
+	 * Injected into the one frame `read` has settled on, so the fetch is
+	 * same-origin and carries the session cookie, same as the write it is
+	 * standing in for.
+	 *
+	 * The path asked for is inert, as the keep-alive probe's is: nothing
+	 * serves it, so nothing behind the guard can run or change. What is being
+	 * tested is the guard in front of it, which is why the path sits beside
+	 * the servlet rather than anywhere tidier — a guard mapped over the admin
+	 * area covers both, and that is the only guard this can see.
+	 *
+	 * Only one answer means anything. A 401 or a 403 is the environment
+	 * refusing this account, said plainly. Everything else — a 404, a
+	 * friendly error page with a 200, a redirect to a home page or a login
+	 * page — is the environment deciding what to do with a path it does not
+	 * serve, or with a session that has gone, and says nothing about admin
+	 * rights either way. It is reported as not knowing rather than as a yes,
+	 * because a guard mapped per servlet would let this request through for
+	 * everybody, and hiding the control from an administrator on the strength
+	 * of a guess is the one outcome worth avoiding.
+	 *
+	 * @param {string} base - The application path prefix, from `probeFrame`
+	 * @returns {Promise<false|null>} False when refused, null when unknown
+	 */
+	async function probeAdmin(base) {
+		const url = `${base}/admin/wf/triChromeTools-admin-check.jsp?_=${Date.now()}`;
+
+		let response;
+		try {
+			response = await fetch(url, {
+				method: "GET",
+				credentials: "same-origin",
+				cache: "no-store",
+				// The panel waits on this, so an environment that is up but
+				// stuck must not leave it blank. Giving up lands in the catch
+				// below and reads as not knowing, which is where an
+				// environment nobody can reach belongs anyway.
+				signal: AbortSignal.timeout(4000),
+			});
+		} catch (err) {
+			return null;
+		}
+
+		return response.status === 401 || response.status === 403 ? false : null;
+	}
+
 	// ---------------------------------------------------------------- write
 
 	/**
@@ -252,9 +302,9 @@
 	/**
 	 * Looks at the tab the user is on and works out what can be done there.
 	 *
-	 * @returns {Promise<object>} `{ found: true, ... }` with where to write
-	 *   and, when the tab is showing the Admin Console, the mode in force;
-	 *   or `{ found: false, reason }`
+	 * @returns {Promise<object>} `{ found: true, ... }` with where to write,
+	 *   whether this account is allowed to, and, when the tab is showing the
+	 *   Admin Console, the mode in force; or `{ found: false, reason }`
 	 */
 	async function read() {
 		let tab;
@@ -310,11 +360,22 @@
 				? console_.options.map((option) => ({ ...option, label: option.full }))
 				: MODES.map((mode) => ({ ...mode }));
 
+		// A tab showing the Admin Console has answered this already: the page
+		// in front of the user is the Admin Console, so the account is in it.
+		// Everywhere else it takes the request below.
+		const admin = console_
+			? true
+			: await askAdmin({ tabId: tab.id, frameId: chosen.frameId, base: chosen.base });
+
 		return {
 			found: true,
 			tabId: tab.id,
 			frameId: chosen.frameId,
 			base: chosen.base,
+			// True where the account is known to be an administrator, false
+			// where the environment has refused it, and null where neither
+			// could be established. Only false is worth acting on.
+			admin,
 			host: chosen.host,
 			origin: chosen.origin,
 			// Null when the tab is not showing the Admin Console, which is
@@ -323,6 +384,37 @@
 			mode: console_ ? console_.mode : null,
 			modes,
 		};
+	}
+
+	/**
+	 * Runs the admin check against the environment a `read` answer points at.
+	 *
+	 * Nothing is stored. The answer belongs to the account signed in rather
+	 * than to the browser, and the extension never learns which account that
+	 * is, so a remembered yes or no would go quietly wrong the first time
+	 * somebody signed in as somebody else. One inert request each time the
+	 * panel opens is cheaper than being wrong about it.
+	 *
+	 * @param {{ tabId: number, frameId: number, base: string }} where - From
+	 *   `read`, before it has returned
+	 * @returns {Promise<false|null>} False when refused, null when unknown
+	 */
+	async function askAdmin(where) {
+		let results;
+		try {
+			results = await chrome.scripting.executeScript({
+				target: { tabId: where.tabId, frameIds: [where.frameId] },
+				func: probeAdmin,
+				args: [where.base],
+			});
+		} catch (err) {
+			return null;
+		}
+
+		const result = results && results[0];
+		// Anything but a plain refusal is not knowing, including a frame that
+		// went away before it could answer.
+		return result && result.result === false ? false : null;
 	}
 
 	/**
