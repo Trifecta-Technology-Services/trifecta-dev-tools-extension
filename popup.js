@@ -52,7 +52,7 @@
 		"not-json":
 			"TRIRIGA sent back a page rather than an answer, so either the session has timed out or this account has no admin rights here.",
 		lost: "The page navigated while saving.",
-		"no-result": "The page sent no answer back.",
+		"no-result": "The page was busy loading. Try again.",
 	});
 
 	// What the line under the switch says, by what the last check found. Only
@@ -67,6 +67,28 @@
 	});
 
 	/**
+	 * Makes Chrome re-measure the panel.
+	 *
+	 * Chrome sizes a popup when it first paints and does not reliably notice
+	 * content that arrives afterwards. Everything this panel shows arrives
+	 * after a promise — the tab, the stored prefix, the mode — so all of it
+	 * lands after that first paint, and the card could sit in the document
+	 * unpainted until something else forced a re-measure. Focusing another
+	 * application and coming back does it, which is not a thing any user
+	 * should have to discover.
+	 *
+	 * Writing a height the window has to honour is that something, on
+	 * purpose. The height is read before it is written so the browser cannot
+	 * fold the two into one frame and skip the layout.
+	 *
+	 * @returns {void}
+	 */
+	function remeasure() {
+		const height = document.body.scrollHeight;
+		document.body.style.minHeight = `${height}px`;
+	}
+
+	/**
 	 * Makes the function that writes the line under one control.
 	 *
 	 * @param {HTMLElement} element - The `p.status` to write into
@@ -78,6 +100,7 @@
 			element.textContent = text;
 			element.className = tone ? `status is-${tone}` : "status";
 			element.hidden = !text;
+			remeasure();
 		};
 	}
 
@@ -232,6 +255,22 @@
 	function showNote(answer) {
 		const host = answer && answer.host;
 
+		// An added site whose page does not say where the application lives.
+		// Saying it is not on the list, which is what the host being known
+		// otherwise means, sends the user to add a site that is already
+		// there: TRIRIGA serves pages outside `/html/<language>/<skin>/`,
+		// and the tools cannot work out where to write from one of those.
+		if (answer && answer.reason === "no-base") {
+			noteTitle.textContent = "Not a TRIRIGA application page";
+			noteBody.textContent =
+				`${host || "This site"} is on your list. This page is not one the tools can ` +
+				"work from, though: open an application page, or the Admin Console, and they " +
+				"will reach it.";
+			note.classList.remove("is-warn");
+			note.hidden = false;
+			return;
+		}
+
 		if (host) {
 			noteTitle.textContent = `${host} is not on your TRIRIGA list`;
 			noteBody.textContent =
@@ -247,6 +286,7 @@
 		}
 
 		note.hidden = false;
+		remeasure();
 	}
 
 	/** Looks at the active tab and shows the control if it is TRIRIGA. */
@@ -263,28 +303,77 @@
 		modes = answer.modes;
 		current = answer.mode;
 
-		showStay(await keep.read(origin));
-		stay.hidden = false;
-
 		host.textContent = answer.host;
 		build();
 		card.hidden = false;
+		remeasure();
+
+		// The switch is read second. The card is what the panel is for, and
+		// it should not sit hidden behind another await to find out whether a
+		// session is being held open.
+		showStay(await keep.read(origin));
+		stay.hidden = false;
+		remeasure();
+
+		// Everything above came from what was already known, so the panel is
+		// drawn by now. The mode in force costs a request, so it is asked for
+		// last and fills itself in.
+		if (current === null) {
+			say("Reading the mode in force…");
+			await fillMode();
+		}
+	}
+
+	/**
+	 * Fills in the mode in force, and the modes on offer, once the
+	 * environment has answered.
+	 *
+	 * The card is already on screen when this runs. Waiting on this before
+	 * drawing it is what left the panel showing nothing but its own masthead
+	 * for seconds at a time on a page whose frames never settle.
+	 *
+	 * @returns {Promise<void>}
+	 */
+	async function fillMode() {
+		const answered = await admin.readMode(where);
 
 		// TRIRIGA says so plainly by redirecting the settings page to its
 		// unauthorized page, so this is a refusal rather than a guess. The
 		// card is left on screen rather than hidden, because a control that
 		// has quietly gone leaves the user hunting for it; one that is dead
 		// with the reason beside it does not.
-		if (answer.admin === false) {
+		if (answered && answered.refused) {
 			mode.disabled = true;
 			apply.disabled = true;
 			say("Workflow logging needs admin rights on this environment, and this account has none.");
 			return;
 		}
 
-		if (current === null) {
+		if (!answered) {
 			say("The mode in force could not be read. Choosing one still sets it.");
+			return;
 		}
+
+		// A choice made while this was in flight belongs to the user, and
+		// wins over an answer that has only just arrived.
+		const picked = mode.value || null;
+
+		if (answered.options && answered.options.length) {
+			modes = answered.options.map((option) => ({ ...option, label: option.full }));
+		}
+		current = answered.mode;
+		build();
+
+		if (picked) {
+			mode.value = picked;
+			sync();
+		}
+
+		say(
+			current === null
+				? "The mode in force could not be read. Choosing one still sets it."
+				: "",
+		);
 	}
 
 	try {
@@ -342,6 +431,14 @@
 
 	start().catch((err) => {
 		console.error("Trifecta Developer Tools: could not read the environment", err);
-		showNote({});
+		// Said plainly, because `showNote({})` used to draw the same note
+		// here as a tab that is simply not TRIRIGA: a fault in the panel and
+		// a page it cannot see looked identical from the outside, and "it
+		// does not display" could mean either.
+		noteTitle.textContent = "The panel itself failed";
+		noteBody.textContent = String((err && err.message) || err);
+		note.classList.add("is-warn");
+		note.hidden = false;
+		remeasure();
 	});
 })();

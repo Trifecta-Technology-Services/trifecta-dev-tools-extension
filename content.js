@@ -7,13 +7,33 @@
 		// changes, then look for it in the page console: it is the only
 		// reliable way to tell whether Chrome is running this copy of the
 		// extension or a stale one from somewhere else on disk.
-		const BUILD = "2026-12-03b";
+		const BUILD = "2026-12-05a";
 
 		const target = "reportTemplateFrameSet.jsp";
 		const active = location.href.includes(target);
 		console.log(
 			`Trifecta Developer Tools: build ${BUILD} ${active ? "active" : "idle"} in ${location.pathname}`
 		);
+
+		// Every frame says where the application lives, as it loads, whether
+		// or not it is the one this file came here for.
+		//
+		// The popup needs this prefix to reach the Admin Console's servlet,
+		// and it used to go looking for it: survey the tab's frames when
+		// opened and read it off whichever one knew. On the app shell that is
+		// a lottery. The frames a survey finds depend on what the page
+		// happens to be doing at that instant — fourteen one moment, three
+		// the next, the top one missing, or the survey failing outright with
+		// `Frame with ID 0 was removed` — so the control came and went.
+		//
+		// Reported from here, the answer is already waiting whenever the
+		// popup opens, gathered as the pages loaded rather than asked for at
+		// the worst possible moment. This file is already in every frame for
+		// the report builder button; a frame that knows the prefix is exactly
+		// a frame this is running in.
+		const prefix = location.pathname.match(/^(.*?\/html\/[^/]+\/[^/]+)\//);
+		if (prefix) await triChromeToolsSettings.writeBase(location.origin, prefix[1]);
+
 		if (!active) return;
 
 		// Settings are read once, here, rather than watched. The button is

@@ -117,6 +117,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 /** Message action sent by content.js when the button is clicked. */
 const ACTION_COPY_COLUMNS = "copyColumnsToUserFilters";
 
+
 /**
  * Everything about the TRIRIGA Report Manager markup lives here so the page
  * specific selectors can be adjusted in one place. Passed to the injected

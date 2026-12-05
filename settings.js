@@ -30,6 +30,59 @@
 	// The size that means "do not touch the page".
 	const RESULT_SIZE_OFF = "0";
 
+	// Where each environment's application path prefix is kept, one key per
+	// origin.
+	//
+	// The prefix — `/html/en/default` on a stock English install — is what the
+	// Admin Console's servlet has to be reached under, and only a page can say
+	// what it is. The popup used to ask the tab's frames when opened, which
+	// works on a classic page and fails on the app shell: the frames a survey
+	// finds there depend on what the page is doing at that instant, and the
+	// survey can hang on a frame that never answers.
+	//
+	// So the pages write it as they load instead, from the content script that
+	// is already in every frame, and the popup reads it. `local` rather than
+	// `sync`, because it describes one machine's view of an environment and
+	// does not belong on the user's other computers; and written straight from
+	// the content script rather than messaged to the worker, which is two more
+	// things to be running at the right moment.
+	//
+	// It is a path, not a permission: nothing about the account, and nothing
+	// worth protecting. A prefix that goes out of date is overwritten by the
+	// next page load, and until then costs a write that fails and says so,
+	// because the path either serves the servlet or it does not.
+	const BASE_PREFIX = "triChromeTools.base:";
+
+	/**
+	 * Records where an environment's application lives.
+	 *
+	 * @param {string} origin - Scheme and host, as `location.origin` gives it
+	 * @param {string} base - The path prefix, without a trailing slash
+	 * @returns {Promise<void>}
+	 */
+	async function writeBase(origin, base) {
+		try {
+			await chrome.storage.local.set({ [`${BASE_PREFIX}${origin}`]: base });
+		} catch (err) {
+			// Nothing to do: the next page load writes it again.
+		}
+	}
+
+	/**
+	 * Where an environment's application was last seen to live.
+	 *
+	 * @param {string} origin - Scheme and host of the environment
+	 * @returns {Promise<string|null>} The prefix, or null if none is recorded
+	 */
+	async function readBase(origin) {
+		try {
+			const held = await chrome.storage.local.get(`${BASE_PREFIX}${origin}`);
+			return held[`${BASE_PREFIX}${origin}`] || null;
+		} catch (err) {
+			return null;
+		}
+	}
+
 	// Patterns that mean "every site". `https://*/*` is the one the manifest
 	// asks for; the others are what a profile may still be carrying from the
 	// build that declared `host_permissions: <all_urls>`, because Chrome keeps
@@ -102,6 +155,8 @@
 	}
 
 	globalThis.triChromeToolsSettings = {
+		writeBase,
+		readBase,
 		DEFAULTS,
 		RESULT_SIZES,
 		RESULT_SIZE_OFF,
