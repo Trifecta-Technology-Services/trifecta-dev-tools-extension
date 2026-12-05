@@ -23,6 +23,7 @@
 	const hostAddButton = document.getElementById("host-add");
 	const hostList = document.getElementById("host-list");
 	const hostsEmpty = document.getElementById("hosts-empty");
+	const hostsBroad = document.getElementById("hosts-broad");
 
 	// How long "Saved" stays up. Long enough to read, short enough that it
 	// has gone before the next change.
@@ -116,42 +117,70 @@
 	}
 
 	/**
-	 * Lists the sites Chrome has allowed, each with a way to take it back.
+	 * Lists the TRIRIGA sites that have been added, and says of each whether
+	 * Chrome is still allowing it.
 	 *
-	 * Read from Chrome rather than from storage, so this shows what is actually
-	 * in force, including a site removed from Chrome's own extensions page.
+	 * The list is the extension's own, not Chrome's grants. The two answer
+	 * different questions: the grants say what may be touched, this says which
+	 * of it is TRIRIGA. Reading the grants instead made "every site" mean
+	 * "every site is TRIRIGA", which put the content scripts on every page.
 	 */
 	async function renderHosts() {
-		let origins = [];
+		let sites = [];
+		let broad = [];
 		try {
+			({ sites } = await settings.read());
 			const granted = await chrome.permissions.getAll();
-			origins = (granted.origins || []).slice().sort();
+			broad = (granted.origins || []).filter((origin) =>
+				settings.EVERY_SITE.includes(origin)
+			);
 		} catch (err) {
-			console.error("Trifecta Developer Tools: could not read the allowed sites", err);
+			console.error("Trifecta Developer Tools: could not read the sites", err);
 		}
 
 		hostList.textContent = "";
-		for (const origin of origins) {
+		for (const site of sites) {
+			// Asked rather than looked up in the granted list, because a broad
+			// grant covers a site without naming it.
+			let allowed = false;
+			try {
+				allowed = await chrome.permissions.contains({ origins: [site] });
+			} catch (err) {
+				allowed = false;
+			}
+
 			const row = document.createElement("li");
 
 			const label = document.createElement("span");
 			label.className = "origin";
 			// textContent, never innerHTML: this string was typed into the box.
-			label.textContent = origin;
+			label.textContent = site;
+
+			const actions = document.createElement("span");
+			actions.className = "host-actions";
+
+			if (!allowed) {
+				const warning = document.createElement("span");
+				warning.className = "muted host-warn";
+				warning.textContent = "Chrome is not allowing this";
+				actions.appendChild(warning);
+			}
 
 			const remove = document.createElement("button");
 			remove.className = "link-button";
 			remove.type = "button";
 			remove.textContent = "Remove";
 			remove.addEventListener("click", () => {
-				removeHost(origin);
+				removeHost(site);
 			});
+			actions.appendChild(remove);
 
-			row.append(label, remove);
+			row.append(label, actions);
 			hostList.appendChild(row);
 		}
 
-		hostsEmpty.hidden = origins.length > 0;
+		hostsEmpty.hidden = sites.length > 0;
+		hostsBroad.hidden = broad.length === 0;
 	}
 
 	/**
@@ -176,6 +205,13 @@
 					flash("Not allowed");
 					return;
 				}
+				// Saved as well as granted: the grant alone cannot say which
+				// allowed site is a TRIRIGA one, and `background.js` registers
+				// the content scripts from this list.
+				const { sites } = await settings.read();
+				if (!sites.includes(pattern)) {
+					await settings.save({ sites: [...sites, pattern].sort() });
+				}
 				hostInput.value = "";
 				await renderHosts();
 				flash("Added");
@@ -187,18 +223,25 @@
 	}
 
 	/**
-	 * Gives one site's access back.
+	 * Drops one site from the list and gives its access back.
 	 *
-	 * @param {string} origin - The pattern as Chrome holds it
+	 * The list is written first, so the content scripts stop at that site even
+	 * if the grant will not come off: Chrome refuses to remove an origin that
+	 * a broader grant covers, and that grant is the developer's to narrow.
+	 *
+	 * @param {string} site - The pattern as it was added
 	 */
-	async function removeHost(origin) {
+	async function removeHost(site) {
+		const { sites } = await settings.read();
+		await settings.save({ sites: sites.filter((one) => one !== site) });
+
 		try {
-			await chrome.permissions.remove({ origins: [origin] });
-			flash("Removed");
+			await chrome.permissions.remove({ origins: [site] });
 		} catch (err) {
-			console.error("Trifecta Developer Tools: could not remove the site", err);
-			flash("Could not remove the site");
+			console.warn("Trifecta Developer Tools: the grant could not be removed", err);
 		}
+
+		flash("Removed");
 		await renderHosts();
 	}
 

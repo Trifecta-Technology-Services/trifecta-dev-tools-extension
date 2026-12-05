@@ -19,10 +19,23 @@
 		// string because that is what the form field carries. OFF leaves
 		// TRIRIGA's own size alone.
 		resultSize: "1000",
+		// The TRIRIGA environments added on the settings page, as origin
+		// patterns. Chrome's grants say what the extension is *allowed* to
+		// touch; this says which of those are TRIRIGA, which no grant can tell
+		// us. Without it, a broad grant made from Chrome's own extensions page
+		// reads as "every site is TRIRIGA".
+		sites: [],
 	});
 
 	// The size that means "do not touch the page".
 	const RESULT_SIZE_OFF = "0";
+
+	// Patterns that mean "every site". Chrome keeps a permission it has
+	// already granted when an update moves it from `host_permissions` to
+	// `optional_host_permissions`, and its own extensions page offers "On all
+	// sites", so the extension can hold one of these without anybody having
+	// asked for it here. Content scripts are never registered against one.
+	const EVERY_SITE = Object.freeze(["*://*/*", "<all_urls>", "http://*/*", "https://*/*"]);
 
 	// Sizes offered on the settings page. TRIRIGA's own dropdown lists 10,
 	// 20, 50 and 100, but the server honours whatever number is posted, so
@@ -86,6 +99,7 @@
 		DEFAULTS,
 		RESULT_SIZES,
 		RESULT_SIZE_OFF,
+		EVERY_SITE,
 		read,
 		save,
 		resultSizeLabel,

@@ -3,6 +3,11 @@
 // background.js (service worker)
 // MV3 service worker entry. Uses module syntax if needed.
 
+// Shared defaults, the site list and the "every site" patterns. An IIFE
+// setting a global rather than a module export, because the content scripts
+// load the same file and cannot be modules.
+import "./settings.js";
+
 // "Stay signed in". Imported rather than inlined because the popup loads the
 // same file as a plain script, which is what keeps the storage key the two of
 // them share in one place. The import is evaluated before this module's body,
@@ -26,6 +31,8 @@ triChromeToolsKeepAlive.install();
  */
 const CONTENT_SCRIPTS_ID = "tririga-pages";
 
+
+
 const CONTENT_SCRIPTS = Object.freeze({
 	id: CONTENT_SCRIPTS_ID,
 	js: ["settings.js", "content.js", "resultSize.js"],
@@ -48,8 +55,21 @@ const CONTENT_SCRIPTS = Object.freeze({
  */
 async function syncContentScripts() {
 	try {
-		const granted = await chrome.permissions.getAll();
-		const matches = granted.origins || [];
+		// The sites the developer named, kept to those Chrome still allows.
+		// `permissions.contains` is asked rather than the granted list being
+		// searched, because a broad grant covers a named site without listing
+		// it.
+		const { sites } = await triChromeToolsSettings.read();
+		const matches = [];
+		for (const site of sites) {
+			if (triChromeToolsSettings.EVERY_SITE.includes(site)) continue;
+			try {
+				if (await chrome.permissions.contains({ origins: [site] })) matches.push(site);
+			} catch (error) {
+				// An unreadable pattern is left out rather than guessed at.
+			}
+		}
+
 		const existing = await chrome.scripting.getRegisteredContentScripts({
 			ids: [CONTENT_SCRIPTS_ID]
 		});
@@ -58,7 +78,7 @@ async function syncContentScripts() {
 			if (existing.length > 0) {
 				await chrome.scripting.unregisterContentScripts({ ids: [CONTENT_SCRIPTS_ID] });
 			}
-			console.log("Trifecta Developer Tools: no sites allowed, content scripts unregistered");
+			console.log("Trifecta Developer Tools: no TRIRIGA sites, content scripts unregistered");
 			return;
 		}
 
@@ -89,6 +109,9 @@ chrome.permissions.onAdded.addListener(() => {
 });
 chrome.permissions.onRemoved.addListener(() => {
 	syncContentScripts();
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+	if (area === "sync" && changes.sites) syncContentScripts();
 });
 
 /** Message action sent by content.js when the button is clicked. */

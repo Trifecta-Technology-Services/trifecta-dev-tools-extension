@@ -298,3 +298,23 @@ body {
 .hosts-empty {
 	margin: 14px 0 0;
 }
+
+.host-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex: 0 0 auto;
+}
+
+.host-warn {
+	font-size: 12px;
+}
+
+.hosts-broad {
+	margin: 14px 0 0;
+	padding: 10px 12px;
+	border: 1px solid var(--warn-border);
+	border-radius: var(--radius-md);
+	background: var(--warn-bg);
+	color: var(--warn-text);
+}

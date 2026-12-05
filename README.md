@@ -310,9 +310,21 @@ the one place that happens, and it runs on install, on browser start, and on
 `chrome.permissions.onAdded` and `onRemoved`, so a site revoked from Chrome's
 own extensions page takes its content scripts with it.
 
-Chrome's grants are the whole record. Nothing is stored beside them, so the
-settings page, the content scripts and the popup cannot drift apart, and what
-the settings page lists is what is actually in force.
+Two records, because they answer different questions. Chrome's grants say what
+the extension is *allowed* to touch. The `sites` setting says which of that is
+TRIRIGA, and nothing in a grant can tell you that: Chrome keeps a permission it
+has already granted when an update moves it from `host_permissions` to
+`optional_host_permissions`, and its own extensions page offers `On all sites`,
+so the extension can hold a grant of everything without anybody having asked
+for one here. Registering content scripts from the grants alone read that as
+"every site is TRIRIGA" and put them on every page the developer visited.
+
+So the content scripts are registered from `sites`, each one kept only if
+`chrome.permissions.contains()` still allows it, and an all-sites pattern is
+never registered against. `adminConsole.js` decides whether a tab is TRIRIGA
+the same way. When Chrome is holding a grant wider than the sites that were
+added, the settings page says so and points at `Site access` on the extensions
+page, which is the only place it can be narrowed.
 
 Registering a content script does not reach into a tab that is already open,
 so reload any TRIRIGA tab after adding a site.

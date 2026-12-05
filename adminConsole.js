@@ -196,22 +196,21 @@
 	/**
 	 * Whether a URL is one of the TRIRIGA environments this extension knows.
 	 *
-	 * The patterns are the host permissions the user has allowed, not a list
-	 * in here and not the manifest: the extension declares no hosts of its own,
-	 * so a site added on the settings page turns the popup on for it at the
-	 * same moment it lets the content scripts run there.
+	 * The patterns are the sites added on the settings page, which is the only
+	 * record of which environments are TRIRIGA. Chrome's grants cannot answer
+	 * that: a grant of every site would make every tab a TRIRIGA one.
 	 *
-	 * A tab whose origin has not been allowed reports no URL at all, which
-	 * fails this the same way an unrelated site does.
+	 * The grant is still required, just not consulted here. A tab whose origin
+	 * has not been allowed reports no URL at all, which fails this the same
+	 * way an unrelated site does.
 	 *
 	 * @param {string} url - The tab's URL
-	 * @returns {Promise<boolean>} True when the user has allowed this origin
+	 * @returns {Promise<boolean>} True when the tab is on an added site
 	 */
 	async function isTririga(url) {
 		let patterns;
 		try {
-			const granted = await chrome.permissions.getAll();
-			patterns = granted.origins || [];
+			({ sites: patterns } = await triChromeToolsSettings.read());
 		} catch (err) {
 			return false;
 		}
