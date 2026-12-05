@@ -19,6 +19,11 @@
 	const emptyClear = document.getElementById("empty-clear");
 	const footnote = document.getElementById("footnote");
 
+	const hostInput = document.getElementById("host");
+	const hostAddButton = document.getElementById("host-add");
+	const hostList = document.getElementById("host-list");
+	const hostsEmpty = document.getElementById("hosts-empty");
+
 	// How long "Saved" stays up. Long enough to read, short enough that it
 	// has gone before the next change.
 	const STATUS_MS = 1600;
@@ -70,6 +75,131 @@
 		const stored = String(current.resultSize);
 		const offered = settings.RESULT_SIZES.some((size) => size.value === stored);
 		sizeSelect.value = offered ? stored : settings.DEFAULTS.resultSize;
+	}
+
+	/*
+	 * TRIRIGA sites.
+	 *
+	 * The extension declares no host permissions, only optional ones, so it
+	 * reaches nothing until a site is added here. What Chrome has granted is
+	 * the whole record: there is no stored list beside it to fall out of step,
+	 * and `background.js` registers the content scripts against the same
+	 * grants.
+	 */
+
+	/**
+	 * Turns what was typed into a match pattern for one origin.
+	 *
+	 * Takes a bare host, a full address or a deep link, and keeps the scheme,
+	 * host and port, because a TRIRIGA environment often sits on a port. What
+	 * will not parse gives an empty string rather than a pattern that would
+	 * widen the grant, and a wildcard is refused outright: `*` as a host would
+	 * ask Chrome for every site at once.
+	 *
+	 * @param {string} value - What is in the box
+	 * @returns {string} A pattern such as `https://tririga.example.com/*`, or ""
+	 */
+	function originPattern(value) {
+		const typed = value.trim();
+		if (typed === "") return "";
+
+		let address;
+		try {
+			address = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`);
+		} catch (err) {
+			return "";
+		}
+
+		if (address.protocol !== "https:" && address.protocol !== "http:") return "";
+		if (address.hostname === "" || address.hostname.includes("*")) return "";
+		return `${address.protocol}//${address.host}/*`;
+	}
+
+	/**
+	 * Lists the sites Chrome has allowed, each with a way to take it back.
+	 *
+	 * Read from Chrome rather than from storage, so this shows what is actually
+	 * in force, including a site removed from Chrome's own extensions page.
+	 */
+	async function renderHosts() {
+		let origins = [];
+		try {
+			const granted = await chrome.permissions.getAll();
+			origins = (granted.origins || []).slice().sort();
+		} catch (err) {
+			console.error("Trifecta Developer Tools: could not read the allowed sites", err);
+		}
+
+		hostList.textContent = "";
+		for (const origin of origins) {
+			const row = document.createElement("li");
+
+			const label = document.createElement("span");
+			label.className = "origin";
+			// textContent, never innerHTML: this string was typed into the box.
+			label.textContent = origin;
+
+			const remove = document.createElement("button");
+			remove.className = "link-button";
+			remove.type = "button";
+			remove.textContent = "Remove";
+			remove.addEventListener("click", () => {
+				removeHost(origin);
+			});
+
+			row.append(label, remove);
+			hostList.appendChild(row);
+		}
+
+		hostsEmpty.hidden = origins.length > 0;
+	}
+
+	/**
+	 * Asks Chrome for one site, from the gesture that called this.
+	 *
+	 * `chrome.permissions.request` has to be reached from the click or key
+	 * press itself: Chrome refuses the prompt once anything has been awaited.
+	 * That is why the pattern is worked out first and this is not an async
+	 * function.
+	 */
+	function addHost() {
+		const pattern = originPattern(hostInput.value);
+		if (pattern === "") {
+			flash("That is not an address");
+			return;
+		}
+
+		chrome.permissions
+			.request({ origins: [pattern] })
+			.then(async (granted) => {
+				if (!granted) {
+					flash("Not allowed");
+					return;
+				}
+				hostInput.value = "";
+				await renderHosts();
+				flash("Added");
+			})
+			.catch((err) => {
+				console.error("Trifecta Developer Tools: could not add the site", err);
+				flash("Could not add the site");
+			});
+	}
+
+	/**
+	 * Gives one site's access back.
+	 *
+	 * @param {string} origin - The pattern as Chrome holds it
+	 */
+	async function removeHost(origin) {
+		try {
+			await chrome.permissions.remove({ origins: [origin] });
+			flash("Removed");
+		} catch (err) {
+			console.error("Trifecta Developer Tools: could not remove the site", err);
+			flash("Could not remove the site");
+		}
+		await renderHosts();
 	}
 
 	/*
@@ -168,6 +298,13 @@
 		write({ resultSize: sizeSelect.value });
 	});
 
+	hostAddButton.addEventListener("click", addHost);
+	hostInput.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter") return;
+		event.preventDefault();
+		addHost();
+	});
+
 	search.addEventListener("input", applyFilter);
 	search.addEventListener("keydown", (event) => {
 		if (event.key === "Escape") clearSearch();
@@ -187,4 +324,5 @@
 
 	applyFilter();
 	load();
+	renderHosts();
 })();

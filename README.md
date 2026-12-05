@@ -126,8 +126,9 @@ offer to post the value that has just been posted.
 Two things are worked out from the tab rather than hard-coded.
 
 Whether the tab is TRIRIGA at all is decided by matching its URL against the
-manifest's own `content_scripts` match patterns, so adding an environment
-there turns the popup on for it too, with nothing else to change.
+host permissions the user has allowed, so adding a site on the settings page
+turns the popup on for it at the same moment it lets the content scripts run
+there, with nothing else to change.
 
 The `<base>` above is the application's path prefix. It is `/html/en/default`
 on a stock English install, but the language and the skin are both segments of
@@ -164,8 +165,10 @@ so it stays correct if IBM ever flags another.
 ### Permissions
 
 No new permissions were needed. `scripting` was already there for the Report
-Manager, and `host_permissions: <all_urls>` is what makes `chrome.tabs.query`
-return the active tab's URL and lets the probe reach its frames.
+Manager, and the host permission the user allowed for that site is what makes
+`chrome.tabs.query` return the active tab's URL and lets the probe reach its
+frames. On a site that has not been allowed the URL comes back empty, so the
+panel says there is no TRIRIGA page here rather than failing further in.
 
 ## Stay signed in
 
@@ -264,8 +267,8 @@ under the switch keeps up while the panel sits open.
 ### Permissions
 
 One new permission: `alarms`. Chrome shows no warning for it. `storage` and
-`scripting` were already there, and `host_permissions: <all_urls>` is what lets
-`chrome.tabs.query` find a tab on the environment.
+`scripting` were already there, and the host permission allowed for the
+environment is what lets `chrome.tabs.query` find a tab on it.
 
 ## Load the extension (Chrome/Edge)
 
@@ -281,35 +284,38 @@ One new permission: `alarms`. Chrome shows no warning for it. `storage` and
 -   scripting (so `background.js` can inject into the Report Manager frames, and
     the popup can probe the tab and post the workflow logging servlet)
 -   alarms (so the session check survives the service worker being stopped)
--   Host permissions: `<all_urls>`, for the reason below
+-   Host permissions: none declared. Sites are allowed one at a time, below
 
 No `debugger` permission is required, so Chrome never shows the "started
 debugging this browser" banner.
 
-### Why `<all_urls>`, and what it costs
+### One TRIRIGA site at a time
 
-A TRIRIGA instance can live at any host, so the extension cannot name them all
-ahead of time. The popup acts on whichever tab is in front: the workflow
-logging control posts to that tab's own Admin Console servlet, and
-`Stay signed in` probes that tab's own session. The host is known only at the
-moment it is used, which is what `<all_urls>` buys.
+The extension declares no host permissions, only `optional_host_permissions`,
+so a fresh install can reach no site at all and Chrome shows no "read and
+change all your data on all websites" warning against it.
 
-The cost is real and worth stating plainly. Chrome shows `Read and change all
-your data on all websites`. The grant is made at install, held for as long as
-the extension is installed, and it covers every site, not only TRIRIGA.
-Nothing here reads a page outside the hosts the content scripts match, but the
-grant itself does not know that, and a reviewer cannot tell the two apart.
+A TRIRIGA environment is added by its address on the settings page, under
+`TRIRIGA sites`. `options.js` turns what was typed into a single origin
+pattern, keeping the scheme, host and port and refusing a wildcard host, then
+calls `chrome.permissions.request()` straight from the click: Chrome shows the
+prompt only from the gesture itself, never after an `await`. `Remove` calls
+`chrome.permissions.remove()`, and the access goes with it.
 
-`<all_urls>` is not the only way to work on any instance, and it is not where
-this should end up. The narrower design is `optional_host_permissions`: ship
-with no host access at all, have the settings page ask for one origin at a
-time with `chrome.permissions.request()` from a click, and register the
-content scripts against the granted origins with
-`chrome.scripting.registerContentScripts()`. A static `content_scripts` entry
-cannot be tied to an optional permission, which is why that route needs
-runtime registration rather than a manifest entry. It would replace
-`<all_urls>` and the two hostnames hardcoded in `manifest.json` at the same
-time, and it is what a store listing wants to see.
+The content scripts follow those grants rather than a manifest entry. A
+manifest `content_scripts` block has to name its hosts up front and cannot be
+tied to an optional permission, so `background.js` registers them at run time
+with `chrome.scripting.registerContentScripts()`. `syncContentScripts()` is
+the one place that happens, and it runs on install, on browser start, and on
+`chrome.permissions.onAdded` and `onRemoved`, so a site revoked from Chrome's
+own extensions page takes its content scripts with it.
+
+Chrome's grants are the whole record. Nothing is stored beside them, so the
+settings page, the content scripts and the popup cannot drift apart, and what
+the settings page lists is what is actually in force.
+
+Registering a content script does not reach into a tab that is already open,
+so reload any TRIRIGA tab after adding a site.
 
 ## How the toolbar button is styled
 

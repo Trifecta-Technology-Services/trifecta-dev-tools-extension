@@ -196,47 +196,50 @@
 	/**
 	 * Whether a URL is one of the TRIRIGA environments this extension knows.
 	 *
-	 * The patterns come from the manifest's own content scripts rather than
-	 * from a list in here, so adding an environment there turns the popup on
-	 * for it too.
+	 * The patterns are the host permissions the user has allowed, not a list
+	 * in here and not the manifest: the extension declares no hosts of its own,
+	 * so a site added on the settings page turns the popup on for it at the
+	 * same moment it lets the content scripts run there.
+	 *
+	 * A tab whose origin has not been allowed reports no URL at all, which
+	 * fails this the same way an unrelated site does.
 	 *
 	 * @param {string} url - The tab's URL
-	 * @returns {boolean} True when a content script would run on it
+	 * @returns {Promise<boolean>} True when the user has allowed this origin
 	 */
-	function isTririga(url) {
-		let scripts;
+	async function isTririga(url) {
+		let patterns;
 		try {
-			scripts = chrome.runtime.getManifest().content_scripts || [];
+			const granted = await chrome.permissions.getAll();
+			patterns = granted.origins || [];
 		} catch (err) {
 			return false;
 		}
 
-		return scripts.some((script) =>
-			(script.matches || []).some((pattern) => {
-				const parts = pattern.match(/^(\*|https?|file|ftp):\/\/([^/]+)(\/.*)$/);
-				if (!parts) return false;
-				const [, scheme, hostPattern, pathPattern] = parts;
-				// `*` is escaped along with the rest and put back as `.*`
-				// below; leaving it out here would compile the `/*` that ends
-				// every match pattern as "zero or more slashes", which matches
-				// the host root and nothing under it.
-				const escape = (text) => text.replace(/[.+?^${}()|[\]\\*]/g, "\\$&");
-				const host =
-					hostPattern === "*"
-						? "[^/]+"
-						: hostPattern.startsWith("*.")
-							? `(?:[^/]+\\.)?${escape(hostPattern.slice(2))}`
-							: escape(hostPattern);
-				const source =
-					`^${scheme === "*" ? "https?" : scheme}://${host}` +
-					`${escape(pathPattern).replace(/\\\*/g, ".*")}$`;
-				try {
-					return new RegExp(source).test(url);
-				} catch (err) {
-					return false;
-				}
-			})
-		);
+		return patterns.some((pattern) => {
+			const parts = pattern.match(/^(\*|https?|file|ftp):\/\/([^/]+)(\/.*)$/);
+			if (!parts) return false;
+			const [, scheme, hostPattern, pathPattern] = parts;
+			// `*` is escaped along with the rest and put back as `.*`
+			// below; leaving it out here would compile the `/*` that ends
+			// every match pattern as "zero or more slashes", which matches
+			// the host root and nothing under it.
+			const escape = (text) => text.replace(/[.+?^${}()|[\]\\*]/g, "\\$&");
+			const host =
+				hostPattern === "*"
+					? "[^/]+"
+					: hostPattern.startsWith("*.")
+						? `(?:[^/]+\\.)?${escape(hostPattern.slice(2))}`
+						: escape(hostPattern);
+			const source =
+				`^${scheme === "*" ? "https?" : scheme}://${host}` +
+				`${escape(pathPattern).replace(/\\\*/g, ".*")}$`;
+			try {
+				return new RegExp(source).test(url);
+			} catch (err) {
+				return false;
+			}
+		});
 	}
 
 	/**
@@ -254,7 +257,7 @@
 			return { found: false, reason: "no-tab" };
 		}
 		if (!tab || typeof tab.id !== "number") return { found: false, reason: "no-tab" };
-		if (!isTririga(tab.url || "")) return { found: false, reason: "not-tririga" };
+		if (!(await isTririga(tab.url || ""))) return { found: false, reason: "not-tririga" };
 
 		let frames;
 		try {

@@ -13,6 +13,83 @@ import "./keepAlive.js";
 // start.
 triChromeToolsKeepAlive.install();
 
+/**
+ * The content scripts, registered at run time rather than declared in the
+ * manifest.
+ *
+ * A manifest `content_scripts` entry has to name its hosts up front, and its
+ * matches must be covered by `host_permissions`, which would mean asking for
+ * every site at install. These are registered instead against whatever
+ * origins the user has allowed on the settings page, so the extension starts
+ * with access to nothing and gains one TRIRIGA environment at a time.
+ */
+const CONTENT_SCRIPTS_ID = "tririga-pages";
+
+const CONTENT_SCRIPTS = Object.freeze({
+	id: CONTENT_SCRIPTS_ID,
+	js: ["settings.js", "content.js", "resultSize.js"],
+	css: ["content.css"],
+	runAt: "document_idle",
+	allFrames: true,
+	// Survives the worker being stopped, so the scripts keep running without
+	// waiting for this file to be evaluated again.
+	persistAcrossSessions: true
+});
+
+/**
+ * Makes the registration match the origins the user has allowed.
+ *
+ * Reads the grants rather than a stored list, so there is one source of truth
+ * and no way for the two to drift: a permission revoked from Chrome's own
+ * extensions page takes its content scripts with it. Safe to call repeatedly.
+ *
+ * @returns {Promise<void>}
+ */
+async function syncContentScripts() {
+	try {
+		const granted = await chrome.permissions.getAll();
+		const matches = granted.origins || [];
+		const existing = await chrome.scripting.getRegisteredContentScripts({
+			ids: [CONTENT_SCRIPTS_ID]
+		});
+
+		if (matches.length === 0) {
+			if (existing.length > 0) {
+				await chrome.scripting.unregisterContentScripts({ ids: [CONTENT_SCRIPTS_ID] });
+			}
+			console.log("Trifecta Developer Tools: no sites allowed, content scripts unregistered");
+			return;
+		}
+
+		const script = { ...CONTENT_SCRIPTS, matches };
+		if (existing.length > 0) {
+			await chrome.scripting.updateContentScripts([script]);
+		} else {
+			await chrome.scripting.registerContentScripts([script]);
+		}
+		console.log(`Trifecta Developer Tools: content scripts registered for ${matches.join(", ")}`);
+	} catch (error) {
+		console.error("Trifecta Developer Tools: could not register the content scripts", error);
+	}
+}
+
+// MV3 stops this worker when it goes idle, so every listener goes on
+// synchronously here. `onStartup` covers a new browser session, `onInstalled`
+// an install or update, and the permission events a site being added or
+// removed, whether on the settings page or from Chrome's own extensions page.
+chrome.runtime.onInstalled.addListener(() => {
+	syncContentScripts();
+});
+chrome.runtime.onStartup.addListener(() => {
+	syncContentScripts();
+});
+chrome.permissions.onAdded.addListener(() => {
+	syncContentScripts();
+});
+chrome.permissions.onRemoved.addListener(() => {
+	syncContentScripts();
+});
+
 /** Message action sent by content.js when the button is clicked. */
 const ACTION_COPY_COLUMNS = "copyColumnsToUserFilters";
 

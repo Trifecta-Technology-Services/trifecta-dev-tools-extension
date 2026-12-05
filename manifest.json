@@ -28,29 +28,11 @@
 		"scripting",
 		"alarms"
 	],
-	"host_permissions": [
-		"<all_urls>"
+	"optional_host_permissions": [
+		"*://*/*"
 	],
 	"options_ui": {
 		"page": "options.html",
 		"open_in_tab": true
-	},
-	"content_scripts": [
-		{
-			"matches": [
-				"https://tririga.example.com/*",
-				"https://tririga.example.net/*"
-			],
-			"js": [
-				"settings.js",
-				"content.js",
-				"resultSize.js"
-			],
-			"css": [
-				"content.css"
-			],
-			"run_at": "document_idle",
-			"all_frames": true
-		}
-	]
+	}
 }

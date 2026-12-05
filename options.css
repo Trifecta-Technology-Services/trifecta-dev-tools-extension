@@ -256,3 +256,45 @@ body {
 .is-filtered {
 	display: none;
 }
+
+/* The TRIRIGA sites group. Its control is a form rather than a single switch,
+   so the row stacks instead of putting a control beside the copy. */
+.setting.is-stacked {
+	display: block;
+}
+
+.host-add {
+	display: flex;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.host-add .input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.hosts {
+	list-style: none;
+	margin: 14px 0 0;
+	padding: 0;
+}
+
+.hosts li {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 8px 0;
+	border-top: 1px solid var(--border);
+}
+
+.hosts .origin {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
+.hosts-empty {
+	margin: 14px 0 0;
+}

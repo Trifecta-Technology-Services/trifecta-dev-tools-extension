@@ -46,6 +46,38 @@
 				</div>
 				<p class="muted count" id="count" role="status" aria-live="polite"></p>
 
+				<section class="group" aria-labelledby="group-sites">
+					<h2 class="group-title" id="group-sites">TRIRIGA sites</h2>
+					<ul class="ruled">
+						<li class="setting is-stacked">
+							<div class="copy">
+								<h3 class="h4" id="label-sites">Sites the tools run on</h3>
+								<p class="muted desc">
+									The extension starts with access to no site at all. Add the
+									address of a TRIRIGA environment and Chrome asks whether to
+									allow it; the tools then run there and nowhere else. Remove one
+									and the access goes with it. Reload any TRIRIGA tab you already
+									have open after a change.
+								</p>
+								<div class="host-add">
+									<label class="sr-only" for="host">TRIRIGA address</label>
+									<input
+										class="input"
+										type="text"
+										id="host"
+										placeholder="tririga.example.com"
+										autocomplete="off"
+										spellcheck="false"
+									/>
+									<button class="btn" type="button" id="host-add">Add</button>
+								</div>
+								<ul class="hosts" id="host-list"></ul>
+								<p class="muted hosts-empty" id="hosts-empty">No sites added yet.</p>
+							</div>
+						</li>
+					</ul>
+				</section>
+
 				<section class="group" aria-labelledby="group-report-manager">
 					<h2 class="group-title" id="group-report-manager">Report Manager</h2>
 					<ul class="ruled">
