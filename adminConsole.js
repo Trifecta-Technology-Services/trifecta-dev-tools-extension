@@ -129,54 +129,110 @@
 		};
 	}
 
-	// ---------------------------------------------------------- admin check
+	// ----------------------------------------------------- the settings page
 
 	/**
-	 * Asks whether this account is let into the Admin Console at all.
+	 * Fetches the Workflow Agent settings page and reads its dropdown.
 	 *
-	 * Injected into the one frame `read` has settled on, so the fetch is
-	 * same-origin and carries the session cookie, same as the write it is
-	 * standing in for.
+	 * The mode in force is not something the servlet will answer for, so
+	 * until now it was only known when the tab happened to be showing the
+	 * Admin Console. It can be had anywhere, though, by asking for the page
+	 * that carries the dropdown and reading what came back: a GET of a
+	 * settings page renders the current values and changes nothing.
 	 *
-	 * The path asked for is inert, as the keep-alive probe's is: nothing
-	 * serves it, so nothing behind the guard can run or change. What is being
-	 * tested is the guard in front of it, which is why the path sits beside
-	 * the servlet rather than anywhere tidier — a guard mapped over the admin
-	 * area covers both, and that is the only guard this can see.
+	 * Injected into the page so the request is same-origin and carries the
+	 * session cookie, like the write it goes with.
 	 *
-	 * Only one answer means anything. A 401 or a 403 is the environment
-	 * refusing this account, said plainly. Everything else — a 404, a
-	 * friendly error page with a 200, a redirect to a home page or a login
-	 * page — is the environment deciding what to do with a path it does not
-	 * serve, or with a session that has gone, and says nothing about admin
-	 * rights either way. It is reported as not knowing rather than as a yes,
-	 * because a guard mapped per servlet would let this request through for
-	 * everybody, and hiding the control from an administrator on the strength
-	 * of a guess is the one outcome worth avoiding.
+	 * It doubles as the admin check, which is why it is worth asking for a
+	 * page that exists rather than for the inert path an earlier version
+	 * used. TRIRIGA turns an account without the rights away from here by
+	 * redirecting it to `unauthorized.jsp`, which is a plain answer to the
+	 * plain question, and one that an account with the rights never gets.
 	 *
 	 * @param {string} base - The application path prefix, from `probeFrame`
-	 * @returns {Promise<false|null>} False when refused, null when unknown
+	 * @returns {Promise<object|null>} `{ mode, options }` where the page was
+	 *   read, with a null mode if it did not say which is in force;
+	 *   `{ refused: true }` where the account was turned away; or null where
+	 *   neither could be established
 	 */
-	async function probeAdmin(base) {
-		const url = `${base}/admin/wf/triChromeTools-admin-check.jsp?_=${Date.now()}`;
+	async function probeSettingsPage(base) {
+		// TRIRIGA's own name for the page it sends an account to when it will
+		// not let it in. Matched as a whole path segment, and only to decide
+		// between a refusal and not knowing, so a release that renames it
+		// costs the verdict rather than getting it backwards.
+		const UNAUTHORISED = /(?:^|\/)unauthori[sz]ed(?:\.[a-z0-9]+)?(?:\/|$)/i;
 
 		let response;
 		try {
-			response = await fetch(url, {
+			response = await fetch(`${base}/admin/wfAgentSetting.jsp`, {
 				method: "GET",
 				credentials: "same-origin",
 				cache: "no-store",
 				// The panel waits on this, so an environment that is up but
-				// stuck must not leave it blank. Giving up lands in the catch
-				// below and reads as not knowing, which is where an
-				// environment nobody can reach belongs anyway.
+				// stuck must not leave it blank.
 				signal: AbortSignal.timeout(4000),
 			});
 		} catch (err) {
 			return null;
 		}
 
-		return response.status === 401 || response.status === 403 ? false : null;
+		// The refusal arrives as a redirect with a perfectly good 200 at the
+		// end of it, so where it landed is the only thing that says so. Any
+		// other redirect — a login page, a home page — is left as not
+		// knowing: it may mean the session has gone, which is a different
+		// thing to say and is said by the write instead.
+		if (response.redirected) {
+			let landed = "";
+			try {
+				landed = new URL(response.url).pathname;
+			} catch (err) {
+				landed = "";
+			}
+			if (UNAUTHORISED.test(landed)) return { refused: true };
+			return null;
+		}
+
+		// Read after the redirect, not before it, because a refusal is worth
+		// having whatever status the page it lands on carries.
+		if (!response.ok) return null;
+
+		let body;
+		try {
+			body = await response.text();
+		} catch (err) {
+			return null;
+		}
+
+		// Parsed rather than pattern-matched, so the options arrive as the
+		// page means them. `DOMParser` runs no scripts and loads nothing,
+		// which is both safe and the point: what it holds is the markup
+		// TRIRIGA sent, with nothing a script did to it afterwards.
+		let page;
+		try {
+			page = new DOMParser().parseFromString(body, "text/html");
+		} catch (err) {
+			return null;
+		}
+
+		const select = page.getElementById("wfInstanceRecordingMode");
+		// Served something that is not the settings page, and not by way of a
+		// redirect that would have said why. Nothing is claimed either way.
+		if (!select || select.tagName !== "SELECT") return null;
+
+		// Only an option the page itself marked counts. `select.value` would
+		// hand back the first option where nothing is marked, which is a
+		// guess in the clothes of an answer — and a page that sets its
+		// selection from a script would give exactly that, a script being
+		// what has deliberately not run here.
+		const marked = select.querySelector("option[selected]");
+
+		return {
+			mode: marked ? marked.value : null,
+			options: Array.from(select.options).map((option) => ({
+				value: option.value,
+				full: (option.textContent || "").replace(/\s+/g, " ").trim(),
+			})),
+		};
 	}
 
 	// ---------------------------------------------------------------- write
@@ -223,6 +279,18 @@
 		// An account that is not an administrator is turned away by status
 		// rather than by an answer, which is worth separating from any other
 		// failing status: there is nothing the user can do about it here.
+		//
+		// Note that this is the answer to the real post, and is only worth
+		// reading because of that. Asking the same question in advance does
+		// not work: a GET of an inert path in the admin area was tried, on the
+		// assumption that a guard over the area would refuse it, and the
+		// answers came back the other way round. An administrator got a 403,
+		// having reached the application proper, and a non-administrator got a
+		// redirect to a page, never having got that far — so the control was
+		// dead for exactly the people allowed to use it. How an environment
+		// answers for a path it does not serve is its own business, the same
+		// lesson `keepAlive.js` carries. Anything put here instead has to ask
+		// about a resource that really exists.
 		if (response.status === 401 || response.status === 403) {
 			return { ok: false, reason: "forbidden", status: response.status, url };
 		}
@@ -303,8 +371,8 @@
 	 * Looks at the tab the user is on and works out what can be done there.
 	 *
 	 * @returns {Promise<object>} `{ found: true, ... }` with where to write,
-	 *   whether this account is allowed to, and, when the tab is showing the
-	 *   Admin Console, the mode in force; or `{ found: false, reason }`
+	 *   whether this account is allowed to, and the mode in force where it
+	 *   could be read; or `{ found: false, reason }`
 	 */
 	async function read() {
 		let tab;
@@ -355,66 +423,65 @@
 			return { found: false, reason: "no-base", host: chosen.host };
 		}
 
-		const modes =
-			console_ && console_.options && console_.options.length
-				? console_.options.map((option) => ({ ...option, label: option.full }))
-				: MODES.map((mode) => ({ ...mode }));
+		// The dropdown in front of the user is free and has had the page's own
+		// scripts run over it, so it wins. Everywhere else the settings page
+		// is fetched for the same two answers.
+		const answer =
+			console_ ||
+			(await askSettingsPage({
+				tabId: tab.id,
+				frameId: chosen.frameId,
+				base: chosen.base,
+			}));
 
-		// A tab showing the Admin Console has answered this already: the page
-		// in front of the user is the Admin Console, so the account is in it.
-		// Everywhere else it takes the request below.
-		const admin = console_
-			? true
-			: await askAdmin({ tabId: tab.id, frameId: chosen.frameId, base: chosen.base });
+		// A refusal is an answer about the account, not about the page, so it
+		// carries no mode or options of its own.
+		const page = answer && answer.refused ? null : answer;
+
+		const modes =
+			page && page.options && page.options.length
+				? page.options.map((option) => ({ ...option, label: option.full }))
+				: MODES.map((mode) => ({ ...mode }));
 
 		return {
 			found: true,
 			tabId: tab.id,
 			frameId: chosen.frameId,
 			base: chosen.base,
-			// True where the account is known to be an administrator, false
-			// where the environment has refused it, and null where neither
-			// could be established. Only false is worth acting on.
-			admin,
 			host: chosen.host,
 			origin: chosen.origin,
-			// Null when the tab is not showing the Admin Console, which is
-			// the usual case and is not a failure: the mode can still be set,
-			// it just cannot be reported first.
-			mode: console_ ? console_.mode : null,
+			// True where this account read the settings page, false where
+			// TRIRIGA turned it away from it, and null where neither could be
+			// established. Only false is worth acting on.
+			admin: answer ? !answer.refused : null,
+			// Null where neither the page in the tab nor the settings page
+			// said which mode is in force. Not a failure: the mode can still
+			// be set, it just cannot be reported first.
+			mode: page ? page.mode : null,
 			modes,
 		};
 	}
 
 	/**
-	 * Runs the admin check against the environment a `read` answer points at.
-	 *
-	 * Nothing is stored. The answer belongs to the account signed in rather
-	 * than to the browser, and the extension never learns which account that
-	 * is, so a remembered yes or no would go quietly wrong the first time
-	 * somebody signed in as somebody else. One inert request each time the
-	 * panel opens is cheaper than being wrong about it.
+	 * Runs the settings page read against the environment `read` has found.
 	 *
 	 * @param {{ tabId: number, frameId: number, base: string }} where - From
 	 *   `read`, before it has returned
-	 * @returns {Promise<false|null>} False when refused, null when unknown
+	 * @returns {Promise<object|null>} `{ mode, options }`, or null
 	 */
-	async function askAdmin(where) {
+	async function askSettingsPage(where) {
 		let results;
 		try {
 			results = await chrome.scripting.executeScript({
 				target: { tabId: where.tabId, frameIds: [where.frameId] },
-				func: probeAdmin,
+				func: probeSettingsPage,
 				args: [where.base],
 			});
 		} catch (err) {
 			return null;
 		}
 
-		const result = results && results[0];
-		// Anything but a plain refusal is not knowing, including a frame that
-		// went away before it could answer.
-		return result && result.result === false ? false : null;
+		return (results && results[0] && results[0].result) || null;
 	}
 
 	/**

@@ -270,10 +270,11 @@
 		build();
 		card.hidden = false;
 
-		// The check can only come back refused or unsure, so a plain refusal
-		// is the one state worth acting on. The card is left on screen rather
-		// than hidden, because a control that has quietly gone leaves the user
-		// looking for it; one that is dead with the reason beside it does not.
+		// TRIRIGA says so plainly by redirecting the settings page to its
+		// unauthorized page, so this is a refusal rather than a guess. The
+		// card is left on screen rather than hidden, because a control that
+		// has quietly gone leaves the user hunting for it; one that is dead
+		// with the reason beside it does not.
 		if (answer.admin === false) {
 			mode.disabled = true;
 			apply.disabled = true;
@@ -282,7 +283,7 @@
 		}
 
 		if (current === null) {
-			say("The mode in force is only readable on the Admin Console.");
+			say("The mode in force could not be read. Choosing one still sets it.");
 		}
 	}
 
