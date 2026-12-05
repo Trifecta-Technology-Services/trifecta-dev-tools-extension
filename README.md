@@ -281,10 +281,35 @@ One new permission: `alarms`. Chrome shows no warning for it. `storage` and
 -   scripting (so `background.js` can inject into the Report Manager frames, and
     the popup can probe the tab and post the workflow logging servlet)
 -   alarms (so the session check survives the service worker being stopped)
--   Host permissions: `<all_urls>`
+-   Host permissions: `<all_urls>`, for the reason below
 
 No `debugger` permission is required, so Chrome never shows the "started
 debugging this browser" banner.
+
+### Why `<all_urls>`, and what it costs
+
+A TRIRIGA instance can live at any host, so the extension cannot name them all
+ahead of time. The popup acts on whichever tab is in front: the workflow
+logging control posts to that tab's own Admin Console servlet, and
+`Stay signed in` probes that tab's own session. The host is known only at the
+moment it is used, which is what `<all_urls>` buys.
+
+The cost is real and worth stating plainly. Chrome shows `Read and change all
+your data on all websites`. The grant is made at install, held for as long as
+the extension is installed, and it covers every site, not only TRIRIGA.
+Nothing here reads a page outside the hosts the content scripts match, but the
+grant itself does not know that, and a reviewer cannot tell the two apart.
+
+`<all_urls>` is not the only way to work on any instance, and it is not where
+this should end up. The narrower design is `optional_host_permissions`: ship
+with no host access at all, have the settings page ask for one origin at a
+time with `chrome.permissions.request()` from a click, and register the
+content scripts against the granted origins with
+`chrome.scripting.registerContentScripts()`. A static `content_scripts` entry
+cannot be tied to an optional permission, which is why that route needs
+runtime registration rather than a manifest entry. It would replace
+`<all_urls>` and the two hostnames hardcoded in `manifest.json` at the same
+time, and it is what a store listing wants to see.
 
 ## How the toolbar button is styled
 
