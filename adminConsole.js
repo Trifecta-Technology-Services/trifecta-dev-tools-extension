@@ -65,11 +65,46 @@
 
 	const SHORT = new Map(MODES.map((mode) => [mode.value, mode.label]));
 
-	// What makes a mode worth warning about is read out of the page's own
-	// text where there is any: TRIRIGA already shouts about the dangerous one
-	// in the option's label, so matching on that keeps the warning correct if
-	// IBM ever flags another.
-	const DANGEROUS = /never use .{0,40}production/i;
+	// Where the classic application lives on a stock English install.
+	//
+	// The prefix is normally read off the page, because the language and the
+	// skin are both segments of it. Some pages cannot say, though: the app
+	// shell at `/app/tririga/` is one, and it is where most of the day is
+	// spent. This is what those fall back to, and it is taken on trust: `read`
+	// hands it straight to the card, and a write can go out through it.
+	//
+	// On an environment with another language or skin it is the wrong path,
+	// and the write aimed through it fails and says so. That is the trade
+	// `read` takes deliberately, and the reasoning is with it: a write that
+	// fails loudly costs less than withholding the control altogether on a
+	// page the user is entitled to use.
+	const FALLBACK_BASE = "/html/en/default";
+
+	/**
+	 * Runs a promise with a deadline.
+	 *
+	 * `chrome.scripting.executeScript` with `allFrames` waits for every frame
+	 * in the tab to answer, and on the app shell there is always a frame that
+	 * never will: one mid-navigation, or one being replaced as the call
+	 * arrives. The promise then neither resolves nor rejects, `read` never
+	 * returns, and the popup draws its masthead and nothing else — no card,
+	 * no note, not even an error, because nothing failed. It just stopped.
+	 *
+	 * Nothing here is worth waiting on indefinitely. Everything this file
+	 * asks for has a sensible answer for "did not arrive in time", and that
+	 * answer is better than a panel frozen half-drawn.
+	 *
+	 * @param {Promise} work - What to wait for
+	 * @param {number} ms - How long to wait
+	 * @param {*} instead - What to resolve with if it does not arrive
+	 * @returns {Promise<*>} The work's result, or `instead`
+	 */
+	function withDeadline(work, ms, instead) {
+		return Promise.race([
+			work,
+			new Promise((resolve) => setTimeout(() => resolve(instead), ms)),
+		]);
+	}
 
 	/**
 	 * The short label for a mode.
@@ -81,6 +116,12 @@
 		return SHORT.get(mode.value) || mode.label || mode.value;
 	}
 
+	// What makes a mode worth warning about is read out of the page's own
+	// text where there is any: TRIRIGA already shouts about the dangerous one
+	// in the option's label, so matching on that keeps the warning correct if
+	// IBM ever flags another.
+	const DANGEROUS = /never use .{0,40}production/i;
+
 	/**
 	 * Whether a mode is one to warn about.
 	 *
@@ -90,6 +131,47 @@
 	 */
 	function isDangerous(mode) {
 		return Boolean(mode.danger) || DANGEROUS.test(mode.full || "");
+	}
+
+	// What an environment last said, for as long as this browser session
+	// lasts. `chrome.storage.session` is held in memory and goes when Chrome
+	// does, which is the "once per browser session" this was asked for.
+	//
+	// It is never trusted on its own. The panel draws from it so the card is
+	// filled the moment it appears, and the request still goes out and
+	// corrects it. That is what makes it safe to keep a refusal here: a stale
+	// one on its own would hide the control from somebody entitled to use it,
+	// which is a bug this extension has already shipped once.
+	const LAST_PREFIX = "triChromeTools.wfMode:";
+
+	/**
+	 * What this environment last answered, this browser session.
+	 *
+	 * @param {string} origin - Scheme and host of the environment
+	 * @returns {Promise<object|null>} The last answer, or null
+	 */
+	async function readLast(origin) {
+		try {
+			const held = await chrome.storage.session.get(`${LAST_PREFIX}${origin}`);
+			return held[`${LAST_PREFIX}${origin}`] || null;
+		} catch (err) {
+			return null;
+		}
+	}
+
+	/**
+	 * Remembers what an environment answered until Chrome closes.
+	 *
+	 * @param {string} origin - Scheme and host of the environment
+	 * @param {object} answer - As `probeSettingsPage` reported it
+	 * @returns {Promise<void>}
+	 */
+	async function writeLast(origin, answer) {
+		try {
+			await chrome.storage.session.set({ [`${LAST_PREFIX}${origin}`]: answer });
+		} catch (err) {
+			// Nothing to do: the next popup asks again.
+		}
 	}
 
 	// ---------------------------------------------------------------- probe
@@ -156,6 +238,16 @@
 	 *   neither could be established
 	 */
 	async function probeSettingsPage(base) {
+		// Injected into every frame, and every frame but the top one stops
+		// here. Naming a frame to inject into needs its id, and an id read a
+		// moment earlier is a promise this page does not keep: the app shell
+		// builds and discards frames continuously, so by the time the second
+		// call goes out the id can be gone — frame 0 included, which is how
+		// `Frame with ID 0 was removed` came to be the reason the control
+		// vanished. Asking every frame and letting the right one answer needs
+		// no id at all.
+		if (window !== window.top) return null;
+
 		// TRIRIGA's own name for the page it sends an account to when it will
 		// not let it in. Matched as a whole path segment, and only to decide
 		// between a refusal and not knowing, so a release that renames it
@@ -215,6 +307,8 @@
 		}
 
 		const select = page.getElementById("wfInstanceRecordingMode");
+
+
 		// Served something that is not the settings page, and not by way of a
 		// redirect that would have said why. Nothing is claimed either way.
 		if (!select || select.tagName !== "SELECT") return null;
@@ -256,6 +350,12 @@
 	 * @returns {Promise<object>} What happened, for the popup to report
 	 */
 	async function postMode(base, target) {
+		// Every frame but the top one stands down, for the reason given on
+		// `probeSettingsPage`: a frame named by id may be gone by the time
+		// the call reaches it, and a write that never ran is worse than one
+		// that did.
+		if (window !== window.top) return null;
+
 		const url = `${base}/admin/wf/wf-config-servlet`;
 		const body = new URLSearchParams({
 			action: "setWFInstanceRecording",
@@ -311,10 +411,27 @@
 		const echoed = answer && answer.WF_INSTANCE_SAVE;
 		if (echoed !== target) return { ok: false, reason: "refused", echoed, url };
 
+		return { ok: true, echoed, url };
+	}
+
+	/**
+	 * Puts the Admin Console's own dropdown in step with a mode just written.
+	 *
+	 * Injected into every frame, because the Admin Console is often in a
+	 * child frame and this is the one thing that has to happen where the
+	 * dropdown is. A frame without one does nothing, so it is harmless
+	 * everywhere else.
+	 *
+	 * Its value is set directly rather than through a `change` event, because
+	 * the page's own handler would arm its save button and offer to post the
+	 * very value we have just posted.
+	 *
+	 * @param {string} target - The mode value that was written
+	 * @returns {void}
+	 */
+	function syncDropdown(target) {
 		const select = document.getElementById("wfInstanceRecordingMode");
 		if (select && select.tagName === "SELECT") select.value = target;
-
-		return { ok: true, echoed, url };
 	}
 
 	// ------------------------------------------------------------- the API
@@ -382,6 +499,7 @@
 			return { found: false, reason: "no-tab" };
 		}
 		if (!tab || typeof tab.id !== "number") return { found: false, reason: "no-tab" };
+
 		const url = tab.url || "";
 		if (!(await isTririga(url))) {
 			// Without a grant for the tab's origin Chrome hands back no URL at
@@ -397,116 +515,220 @@
 			return { found: false, reason: "not-tririga", host };
 		}
 
-		let frames;
+		// The tab's own address, which is steadier than anything the page can
+		// say: every frame below is something it may be in the middle of
+		// replacing.
+		let origin = "";
+		let host = "";
 		try {
-			frames = await chrome.scripting.executeScript({
-				target: { tabId: tab.id, allFrames: true },
-				func: probeFrame,
-			});
+			({ origin, host } = new URL(url));
 		} catch (err) {
-			return { found: false, reason: "no-access", message: String(err) };
+			return { found: false, reason: "no-tab" };
 		}
 
-		const seen = frames.filter((frame) => frame && frame.result).map((frame) => ({
-			frameId: frame.frameId,
-			...frame.result,
-		}));
-		if (!seen.length) return { found: false, reason: "no-access" };
+		// The mode costs a request, and that request needs only the prefix,
+		// which the pages wrote as they loaded. Where one is remembered, ask
+		// now so the survey below runs beside the request instead of in front
+		// of it. On the app shell the survey spends its whole deadline, which
+		// put most of the panel's wait ahead of the asking rather than beside
+		// it. On the Admin Console page, where the mode can be read off the
+		// dropdown, this costs one request nobody reads; everywhere else it is
+		// the only way to know.
+		const remembered = await triChromeToolsSettings.readBase(origin);
+		const asked = remembered
+			? {
+					base: remembered,
+					answer: askSettingsPage({ tabId: tab.id, base: remembered }),
+				}
+			: null;
 
-		// The frame showing the Admin Console if the tab has one, because it
-		// is the only frame that can say what the mode currently is.
-		// Otherwise any frame that knows the application's path prefix.
-		const console_ = seen.find((frame) => frame.mode !== null);
-		const based = seen.find((frame) => frame.base);
-		const chosen = console_ || based || seen[0];
-		if (!chosen.base && !(console_ && console_.base)) {
-			return { found: false, reason: "no-base", host: chosen.host };
+		// Nothing below is allowed to keep the panel waiting. This function
+		// answers from what is already known — the tab's address, what the
+		// pages wrote as they loaded, and a survey that is given a moment and
+		// no more — so the card is on screen immediately. The mode in force
+		// costs a request, so it is `readMode`'s business and arrives after.
+		let frames = [];
+		try {
+			frames = await withDeadline(
+				chrome.scripting.executeScript({
+					target: { tabId: tab.id, allFrames: true },
+					func: probeFrame,
+				}),
+				// A survey that is only confirming a prefix we already have
+				// gets a glance; one the card depends on gets a wait.
+				remembered ? 150 : 600,
+				[],
+			);
+		} catch (err) {
+			frames = [];
 		}
 
-		// The dropdown in front of the user is free and has had the page's own
-		// scripts run over it, so it wins. Everywhere else the settings page
-		// is fetched for the same two answers.
-		const answer =
-			console_ ||
-			(await askSettingsPage({
-				tabId: tab.id,
-				frameId: chosen.frameId,
-				base: chosen.base,
-			}));
+		// Only frames the environment itself served are any use. An
+		// `about:blank` or sandboxed frame — and the app shell builds those —
+		// reports an origin of "null", and nothing root-relative resolves
+		// from inside one.
+		const served = (frames || [])
+			.filter((frame) => frame && frame.result)
+			.map((frame) => frame.result)
+			.filter((frame) => /^https?:\/\//.test(frame.origin || ""));
 
-		// A refusal is an answer about the account, not about the page, so it
-		// carries no mode or options of its own.
-		const page = answer && answer.refused ? null : answer;
+		// The frame showing the Admin Console, if the tab has one: the only
+		// frame that can say which mode is in force without asking for it.
+		const console_ = served.find((frame) => frame.mode !== null);
+		const based = served.find((frame) => frame.base);
 
-		const modes =
-			page && page.options && page.options.length
-				? page.options.map((option) => ({ ...option, label: option.full }))
-				: MODES.map((mode) => ({ ...mode }));
+		// Vetted here rather than trusted: this came out of a frame's own
+		// `location.pathname`, and a frame can be sitting on a path that
+		// walks off the origin. `writeBase` refuses one too, but this value
+		// is used below without going back through storage, so the check has
+		// to happen on the value itself.
+		const seenPrefix = triChromeToolsSettings.onOrigin(
+			origin,
+			(console_ && console_.base) || (based && based.base) || null,
+		);
+		if (seenPrefix) await triChromeToolsSettings.writeBase(origin, seenPrefix);
+
+		// What this survey saw, what the pages wrote, or the stock prefix. The
+		// last of those is a guess, and it is still better than no card: a
+		// wrong prefix costs a write that fails and says so, where no card at
+		// all costs the user the control on a page they are entitled to use.
+		const base = seenPrefix || remembered || FALLBACK_BASE;
 
 		return {
 			found: true,
 			tabId: tab.id,
-			frameId: chosen.frameId,
-			base: chosen.base,
-			host: chosen.host,
-			origin: chosen.origin,
-			// True where this account read the settings page, false where
-			// TRIRIGA turned it away from it, and null where neither could be
-			// established. Only false is worth acting on.
-			admin: answer ? !answer.refused : null,
-			// Null where neither the page in the tab nor the settings page
-			// said which mode is in force. Not a failure: the mode can still
-			// be set, it just cannot be reported first.
-			mode: page ? page.mode : null,
-			modes,
+			base,
+			host,
+			origin,
+			// Known here only when the tab is showing the Admin Console.
+			// Everywhere else `readMode` fills it in a moment later.
+			mode: console_ ? console_.mode : null,
+			// The request fired above, where it went out under the prefix we
+			// have settled on. `readMode` waits on this rather than asking
+			// again.
+			pending: asked && asked.base === base ? asked.answer : null,
+			// What this environment said last time the panel was open, so the
+			// card can be filled before the request lands.
+			cached: await readLast(origin),
+			modes:
+				console_ && console_.options && console_.options.length
+					? console_.options.map((option) => ({ ...option, label: option.full }))
+					: MODES.map((mode) => ({ ...mode })),
 		};
+	}
+
+	/**
+	 * Asks the environment which mode is in force, and whether this account
+	 * is allowed near it at all.
+	 *
+	 * Separate from `read` because it costs a request, and the panel is drawn
+	 * before it is called. Waiting on this to draw the card is what left the
+	 * popup showing nothing but its own masthead for seconds at a time.
+	 *
+	 * `read` starts that request itself wherever it already knows the prefix,
+	 * so this usually waits only on an answer that is already on its way.
+	 *
+	 * @param {{ tabId: number, base: string }} where - From `read`
+	 * @returns {Promise<object|null>} `{ mode, options }` where the settings
+	 *   page was read, `{ refused: true }` where the account was turned away,
+	 *   or null where neither could be established
+	 */
+	async function readMode(where) {
+		const answered = where.pending ? await where.pending : await askSettingsPage(where);
+		if (answered) await writeLast(where.origin, answered);
+		return answered;
 	}
 
 	/**
 	 * Runs the settings page read against the environment `read` has found.
 	 *
-	 * @param {{ tabId: number, frameId: number, base: string }} where - From
-	 *   `read`, before it has returned
+	 * @param {{ tabId: number, base: string }} where - The tab, and the
+	 *   prefix to ask under
 	 * @returns {Promise<object|null>} `{ mode, options }`, or null
 	 */
 	async function askSettingsPage(where) {
 		let results;
 		try {
-			results = await chrome.scripting.executeScript({
-				target: { tabId: where.tabId, frameIds: [where.frameId] },
-				func: probeSettingsPage,
-				args: [where.base],
-			});
+			// The injected fetch gives up after four seconds of its own, so
+			// this only has to outlast that.
+			results = await withDeadline(
+				chrome.scripting.executeScript({
+					target: { tabId: where.tabId, allFrames: true },
+					func: probeSettingsPage,
+					args: [where.base],
+				}),
+				5000,
+				[],
+			);
 		} catch (err) {
 			return null;
 		}
 
-		return (results && results[0] && results[0].result) || null;
+		// One frame answered and the rest stood down, so the first answer
+		// there is is the answer.
+		const answered = (results || []).find((frame) => frame && frame.result);
+		return answered ? answered.result : null;
 	}
 
 	/**
 	 * Sets the mode on the environment the popup is pointed at.
 	 *
-	 * @param {{ tabId: number, frameId: number, base: string }} where - From
-	 *   `read`
+	 * @param {{ tabId: number, base: string }} where - From `read`
 	 * @param {string} target - The mode value to set
 	 * @returns {Promise<object>} What happened, for the popup to report
 	 */
 	async function write(where, target) {
 		let results;
 		try {
-			results = await chrome.scripting.executeScript({
-				target: { tabId: where.tabId, frameIds: [where.frameId] },
-				func: postMode,
-				args: [where.base, target],
-			});
+			results = await withDeadline(
+				chrome.scripting.executeScript({
+					target: { tabId: where.tabId, allFrames: true },
+					func: postMode,
+					args: [where.base, target],
+				}),
+				8000,
+				[],
+			);
 		} catch (err) {
 			return { ok: false, reason: "lost", message: String(err) };
 		}
 
-		const result = results && results[0] && results[0].result;
-		return result || { ok: false, reason: "no-result" };
+		const answered = (results || []).find((frame) => frame && frame.result);
+		const result = answered ? answered.result : null;
+		// No frame answered: the top frame, which is the one that posts, was
+		// mid-navigation. Nothing was written, and trying again works.
+		if (!result) return { ok: false, reason: "no-result" };
+
+		if (result.ok) {
+			try {
+				await withDeadline(
+					chrome.scripting.executeScript({
+						target: { tabId: where.tabId, allFrames: true },
+						func: syncDropdown,
+						args: [target],
+					}),
+					2000,
+					[],
+				);
+			} catch (err) {
+				// The mode is written; a page left showing the old one is
+				// worth a shrug, not a failure.
+			}
+			// The servlet echoed this back, so it is newer than anything the
+			// settings page could tell us.
+			await writeLast(where.origin, { mode: result.echoed, options: null });
+		}
+
+		return result;
 	}
 
-	globalThis.triChromeToolsAdmin = { MODES, modeLabel, isDangerous, isTririga, read, write };
+	globalThis.triChromeToolsAdmin = {
+		MODES,
+		modeLabel,
+		isDangerous,
+		isTririga,
+		read,
+		readMode,
+		write,
+	};
 })();

@@ -43,6 +43,16 @@
 	let current = null;
 	let modes = [];
 
+	// True while the environment is being asked, so the dropdown says as
+	// much instead of inviting a choice the panel is about to fill in.
+	let reading = false;
+
+	// Whether the user has picked a mode themselves. `build()` sets
+	// `mode.value` as well, so the element alone cannot tell a choice from a
+	// mode the panel put there — and an answer that has just arrived must
+	// not mistake its own remembered mode for the user's.
+	let chosen = false;
+
 	// Why a write did not land, in the panel's words.
 	const FAILURES = Object.freeze({
 		network: "The environment could not be reached.",
@@ -52,7 +62,7 @@
 		"not-json":
 			"TRIRIGA sent back a page rather than an answer, so either the session has timed out or this account has no admin rights here.",
 		lost: "The page navigated while saving.",
-		"no-result": "The page sent no answer back.",
+		"no-result": "The page was busy loading. Try again.",
 	});
 
 	// What the line under the switch says, by what the last check found. Only
@@ -67,6 +77,33 @@
 	});
 
 	/**
+	 * Makes Chrome re-measure the panel.
+	 *
+	 * Chrome sizes a popup when it first paints and does not reliably notice
+	 * content that arrives afterwards. Everything this panel shows arrives
+	 * after a promise — the tab, the stored prefix, the mode — so all of it
+	 * lands after that first paint, and the card could sit in the document
+	 * unpainted until something else forced a re-measure. Focusing another
+	 * application and coming back does it, which is not a thing any user
+	 * should have to discover.
+	 *
+	 * Writing a height the window has to honour is that something, on
+	 * purpose. The height is read before it is written so the browser cannot
+	 * fold the two into one frame and skip the layout.
+	 *
+	 * @returns {void}
+	 */
+	function remeasure() {
+		// The floor comes off first. With one in place `scrollHeight` cannot
+		// report anything smaller than the last height written, so the panel
+		// could only ever grow: clearing the status line left the empty
+		// line's height behind at the bottom.
+		document.body.style.minHeight = "";
+		const height = document.body.scrollHeight;
+		document.body.style.minHeight = `${height}px`;
+	}
+
+	/**
 	 * Makes the function that writes the line under one control.
 	 *
 	 * @param {HTMLElement} element - The `p.status` to write into
@@ -78,6 +115,7 @@
 			element.textContent = text;
 			element.className = tone ? `status is-${tone}` : "status";
 			element.hidden = !text;
+			remeasure();
 		};
 	}
 
@@ -169,7 +207,9 @@
 		if (current === null) {
 			const placeholder = document.createElement("option");
 			placeholder.value = "";
-			placeholder.textContent = "Choose a mode…";
+			placeholder.textContent = reading
+				? "Reading the current mode…"
+				: "Choose a mode…";
 			mode.appendChild(placeholder);
 		}
 
@@ -247,6 +287,7 @@
 		}
 
 		note.hidden = false;
+		remeasure();
 	}
 
 	/** Looks at the active tab and shows the control if it is TRIRIGA. */
@@ -263,27 +304,119 @@
 		modes = answer.modes;
 		current = answer.mode;
 
+		host.textContent = answer.host;
+
+		// The Admin Console page carries the mode in its own dropdown, so
+		// `read` has it already. Every other page has to ask.
+		const known = current !== null;
+		reading = !known;
+
+		build();
+
+		// What this environment said last time the panel was open, so the
+		// card is filled as it appears rather than a second later. The
+		// request below still goes out and corrects it.
+		if (reading && answer.cached) take(answer.cached);
+
+		card.hidden = false;
+		remeasure();
+
+		// The switch is read second. The card is what the panel is for, and
+		// it should not sit hidden behind another await to find out whether a
+		// session is being held open.
 		showStay(await keep.read(origin));
 		stay.hidden = false;
+		remeasure();
 
-		host.textContent = answer.host;
-		build();
-		card.hidden = false;
+		// Everything above came from what was already known, so the panel is
+		// drawn by now. The mode in force costs a request, so it is asked for
+		// last and fills itself in.
+		if (!known) {
+			if (current === null) say("Reading the current mode…", "busy");
+			await fillMode();
+		}
+	}
 
+	/**
+	 * Takes what the environment said: the modes it offers and the mode in
+	 * force, or its refusal.
+	 *
+	 * Called twice on a page that needs asking — once with what the
+	 * environment said last time, so the card is filled as it appears, and
+	 * again with the answer to this request.
+	 *
+	 * @param {object} answered - From `read`'s cache or from `readMode`
+	 * @returns {void}
+	 */
+	function take(answered) {
 		// TRIRIGA says so plainly by redirecting the settings page to its
 		// unauthorized page, so this is a refusal rather than a guess. The
 		// card is left on screen rather than hidden, because a control that
 		// has quietly gone leaves the user hunting for it; one that is dead
 		// with the reason beside it does not.
-		if (answer.admin === false) {
+		if (answered.refused) {
 			mode.disabled = true;
 			apply.disabled = true;
+			build();
 			say("Workflow logging needs admin rights on this environment, and this account has none.");
 			return;
 		}
 
-		if (current === null) {
+		// A choice made while this was in flight belongs to the user, and
+		// wins over an answer that has only just arrived. Only a choice the
+		// user made counts: where this is the live answer landing on a card
+		// already filled from the remembered one, `mode.value` is that
+		// remembered mode, and putting it back would show it as the mode in
+		// force — the very thing the request went out to correct.
+		const picked = chosen ? mode.value : null;
+
+		if (answered.options && answered.options.length) {
+			modes = answered.options.map((option) => ({ ...option, label: option.full }));
+		}
+		current = answered.mode;
+		// A refusal remembered from earlier in the session may have shut
+		// these, and this answer says otherwise.
+		mode.disabled = false;
+		build();
+
+		if (picked) {
+			mode.value = picked;
+			sync();
+		}
+	}
+
+	/**
+	 * Fills in the mode in force, and the modes on offer, once the
+	 * environment has answered.
+	 *
+	 * The card is already on screen when this runs. Waiting on this before
+	 * drawing it is what left the panel showing nothing but its own masthead
+	 * for seconds at a time on a page whose frames never settle.
+	 *
+	 * @returns {Promise<void>}
+	 */
+	async function fillMode() {
+		const answered = await admin.readMode(where);
+		reading = false;
+
+		if (!answered) {
+			// Nothing was confirmed, so a remembered mode or refusal is all
+			// that holds the card, and neither is worth trusting alone: a
+			// stale refusal shuts the control on an account entitled to use
+			// it, and a stale mode shows as the mode in force under a line
+			// saying it could not be read. An empty answer clears both.
+			take({ mode: null });
 			say("The mode in force could not be read. Choosing one still sets it.");
+			return;
+		}
+
+		take(answered);
+		if (!answered.refused) {
+			say(
+				current === null
+					? "The mode in force could not be read. Choosing one still sets it."
+					: "",
+			);
 		}
 	}
 
@@ -330,7 +463,10 @@
 		// just will not catch up until the panel is opened again.
 	}
 
-	mode.addEventListener("change", sync);
+	mode.addEventListener("change", () => {
+		chosen = true;
+		sync();
+	});
 	apply.addEventListener("click", () => {
 		onApply().catch((err) => {
 			console.error("Trifecta Developer Tools: could not set the workflow logging mode", err);
@@ -342,6 +478,14 @@
 
 	start().catch((err) => {
 		console.error("Trifecta Developer Tools: could not read the environment", err);
-		showNote({});
+		// Said plainly, because `showNote({})` used to draw the same note
+		// here as a tab that is simply not TRIRIGA: a fault in the panel and
+		// a page it cannot see looked identical from the outside, and "it
+		// does not display" could mean either.
+		noteTitle.textContent = "The panel itself failed";
+		noteBody.textContent = String((err && err.message) || err);
+		note.classList.add("is-warn");
+		note.hidden = false;
+		remeasure();
 	});
 })();

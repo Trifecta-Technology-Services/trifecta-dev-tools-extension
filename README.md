@@ -91,6 +91,27 @@ cache-buster of jQuery's and appears to be ignored. The fetch runs in the
 tab's isolated world, so it carries the page's origin and cookies and is not
 subject to the page's content security policy.
 
+Reading the mode is a second request, to the Admin Console's own settings
+page, because the servlet will not answer for it:
+
+```
+GET <base>/admin/wfAgentSetting.jsp
+
+-> the page, with <select id="wfInstanceRecordingMode"> in it
+-> or the request landing on <base>/unauthorized.jsp, which is the refusal
+```
+
+The page is parsed with `DOMParser` and the dropdown read out of it. The option
+marked `selected` is the mode in force, and the options themselves are the
+modes this release offers, which is why an environment on another release
+shows its own list rather than the one compiled in here.
+
+Where the request lands on `unauthorized.jsp` instead, that is TRIRIGA saying
+plainly that this account may not go near the page, so it is taken as the
+admin check rather than as a failure. The card stays on screen with the reason
+beside it: a control that has quietly gone leaves you hunting for it, where a
+dead one with its reason does not.
+
 Note that the dropdown is `wfInstanceRecordingMode` but the field posts as
 `WF_INSTANCE_SAVE`. The page's own script renames it, so going by the select's
 id would be a dead end.
@@ -101,14 +122,24 @@ loud if it does: an HTTP status, or a login page where JSON was expected.
 
 ### What it can and cannot tell you
 
-The servlet sets the mode. It offers no way to ask what the mode currently is,
-and the only thing that knows is the Admin Console's own dropdown. So:
+The servlet sets the mode and offers no way to ask what it currently is. Only
+the settings page above knows. So:
 
--   On the Admin Console, the dropdown is read and shown as the mode in force,
-    and the Apply button stays dead until you pick a different one.
--   Anywhere else, the control opens on `Choose a mode...`. The mode can still
-    be set; it just cannot be reported first, and the popup says so rather
-    than showing a value it has not read.
+-   On the Admin Console, the dropdown is already in the tab. It is read there
+    and shown as the mode in force, and the Apply button stays dead until you
+    pick a different one.
+-   Anywhere else, the settings page is fetched to find out. That costs a
+    request, so the card is drawn from what is already known and the mode
+    fills itself in a moment later, the dropdown reading `Reading the current
+    mode...` until it does.
+-   Where an environment has answered once already this browser session, the
+    card opens on what it said rather than on a wait. That is never trusted on
+    its own: the request still goes out, and whatever comes back replaces it.
+    An answer that does not arrive clears it rather than leaving it standing,
+    because a remembered refusal left in place would shut the control on an
+    account entitled to use it.
+-   Where the page cannot be read at all, the popup says so rather than
+    showing a value it has not read. Choosing a mode still sets it.
 
 The response echoes the value the server accepted, so the write confirms
 itself: nothing has to be read back, and a mismatch is reported as the server
@@ -132,9 +163,31 @@ there, with nothing else to change.
 
 The `<base>` above is the application's path prefix. It is `/html/en/default`
 on a stock English install, but the language and the skin are both segments of
-it, so it is read off whatever TRIRIGA page the tab is on
-(`/html/de/custom/...` posts to `/html/de/custom/admin/wf/wf-config-servlet`)
-rather than assumed.
+it (`/html/de/custom/...` posts to `/html/de/custom/admin/wf/wf-config-servlet`),
+so it is worked out rather than assumed. The content script writes it to
+`chrome.storage.local` as `triChromeTools.base:<origin>` from every TRIRIGA
+page it loads on, and the popup reads it from there rather than off the tab in
+front of you — which is what lets the card work on pages that cannot say
+themselves.
+
+A prefix is vetted on the way in and on the way out again, and anything that
+would not stay on the origin it was found on is dropped. It has to be: a
+prefix is the base of a URL, and a pathname such as
+`//elsewhere.example/html/en/default/x` would send the fetch and the post to
+whoever it names. Any site can hand you that pathname in a link, with no
+TRIRIGA script involved, and the content script runs on it like any other page
+on the host. The URL parser makes the call rather than a pattern, because it
+is the same code that resolves the prefix when the request goes out — it knows
+that a leading `//` leaves the origin, and that a backslash is a slash to it,
+which is the case a "starts with one slash" test lets through.
+
+The app shell at `/app/tririga/` is the page that cannot say, and it is where
+most of the day is spent. Where nothing is stored for an environment yet, the
+popup falls back to `/html/en/default` and takes it on trust. On an install
+with another language or skin that is the wrong path, and a write aimed
+through it fails and says so. The trade is deliberate: a write that fails
+loudly costs less than withholding the control on a page you are entitled to
+use. Opening any application page once stores the right prefix from then on.
 
 ### Modes
 
@@ -169,6 +222,14 @@ Manager, and the host permission the user allowed for that site is what makes
 `chrome.tabs.query` return the active tab's URL and lets the probe reach its
 frames. On a site that has not been allowed the URL comes back empty, so the
 panel says there is no TRIRIGA page here rather than failing further in.
+
+Two things are stored, both keyed by origin and neither of them secret. The
+path prefix above is `triChromeTools.base:<origin>` in `chrome.storage.local`,
+which is meant to outlive the browser. What an environment last answered about
+the mode is `triChromeTools.wfMode:<origin>` in `chrome.storage.session`, held
+in memory only, so it goes when Chrome does — a mode is worth not asking for
+twice in a sitting, and not worth remembering past one. `storage.session`
+keeps its default access level, so content scripts cannot read it.
 
 ## Stay signed in
 
@@ -279,8 +340,10 @@ environment is what lets `chrome.tabs.query` find a tab on it.
 
 ## Permissions
 
--   storage (so the settings sync with the Chrome profile, and so the
-    `Stay signed in` switch has a per-session area to live in)
+-   storage (so the settings sync with the Chrome profile, so the
+    `Stay signed in` switch has a per-session area to live in, and so workflow
+    logging can keep `triChromeTools.base:<origin>` in `storage.local` and
+    `triChromeTools.wfMode:<origin>` in `storage.session`)
 -   scripting (so `background.js` can inject into the Report Manager frames, and
     the popup can probe the tab and post the workflow logging servlet)
 -   alarms (so the session check survives the service worker being stopped)

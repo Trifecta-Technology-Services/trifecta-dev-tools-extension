@@ -175,6 +175,32 @@ body {
 	color: var(--text-muted);
 }
 
+.status.is-busy::before {
+	content: "";
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	margin-right: 6px;
+	vertical-align: baseline;
+	border: 2px solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: spin 0.7s linear infinite;
+}
+
+/* A panel this small has nowhere to put a spinner but the status line. */
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.status.is-busy::before {
+		animation: none;
+	}
+}
+
 .status.is-ok {
 	color: var(--success);
 	font-weight: 600;
