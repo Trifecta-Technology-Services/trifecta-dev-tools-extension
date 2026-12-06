@@ -70,11 +70,14 @@
 	// The prefix is normally read off the page, because the language and the
 	// skin are both segments of it. Some pages cannot say, though: the app
 	// shell at `/app/tririga/` is one, and it is where most of the day is
-	// spent. This is the candidate tried on those, and it is believed only if
-	// the settings page answers to it — an assumption that has to prove
-	// itself before anything is written through it. An environment on another
-	// language or skin fails that test and keeps today's note, rather than
-	// having a write aimed at the wrong place.
+	// spent. This is what those fall back to, and it is taken on trust: `read`
+	// hands it straight to the card, and a write can go out through it.
+	//
+	// On an environment with another language or skin it is the wrong path,
+	// and the write aimed through it fails and says so. That is the trade
+	// `read` takes deliberately, and the reasoning is with it: a write that
+	// fails loudly costs less than withholding the control altogether on a
+	// page the user is entitled to use.
 	const FALLBACK_BASE = "/html/en/default";
 
 	/**

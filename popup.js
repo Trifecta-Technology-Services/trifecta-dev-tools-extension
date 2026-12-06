@@ -47,6 +47,12 @@
 	// much instead of inviting a choice the panel is about to fill in.
 	let reading = false;
 
+	// Whether the user has picked a mode themselves. `build()` sets
+	// `mode.value` as well, so the element alone cannot tell a choice from a
+	// mode the panel put there — and an answer that has just arrived must
+	// not mistake its own remembered mode for the user's.
+	let chosen = false;
+
 	// Why a write did not land, in the panel's words.
 	const FAILURES = Object.freeze({
 		network: "The environment could not be reached.",
@@ -261,22 +267,6 @@
 	function showNote(answer) {
 		const host = answer && answer.host;
 
-		// An added site whose page does not say where the application lives.
-		// Saying it is not on the list, which is what the host being known
-		// otherwise means, sends the user to add a site that is already
-		// there: TRIRIGA serves pages outside `/html/<language>/<skin>/`,
-		// and the tools cannot work out where to write from one of those.
-		if (answer && answer.reason === "no-base") {
-			noteTitle.textContent = "Not a TRIRIGA application page";
-			noteBody.textContent =
-				`${host || "This site"} is on your list. This page is not one the tools can ` +
-				"work from, though: open an application page, or the Admin Console, and they " +
-				"will reach it.";
-			note.classList.remove("is-warn");
-			note.hidden = false;
-			return;
-		}
-
 		if (host) {
 			noteTitle.textContent = `${host} is not on your TRIRIGA list`;
 			noteBody.textContent =
@@ -368,8 +358,12 @@
 		}
 
 		// A choice made while this was in flight belongs to the user, and
-		// wins over an answer that has only just arrived.
-		const picked = mode.value || null;
+		// wins over an answer that has only just arrived. Only a choice the
+		// user made counts: where this is the live answer landing on a card
+		// already filled from the remembered one, `mode.value` is that
+		// remembered mode, and putting it back would show it as the mode in
+		// force — the very thing the request went out to correct.
+		const picked = chosen ? mode.value : null;
 
 		if (answered.options && answered.options.length) {
 			modes = answered.options.map((option) => ({ ...option, label: option.full }));
@@ -401,7 +395,12 @@
 		reading = false;
 
 		if (!answered) {
-			build();
+			// Nothing was confirmed, so a remembered mode or refusal is all
+			// that holds the card, and neither is worth trusting alone: a
+			// stale refusal shuts the control on an account entitled to use
+			// it, and a stale mode shows as the mode in force under a line
+			// saying it could not be read. An empty answer clears both.
+			take({ mode: null });
 			say("The mode in force could not be read. Choosing one still sets it.");
 			return;
 		}
@@ -459,7 +458,10 @@
 		// just will not catch up until the panel is opened again.
 	}
 
-	mode.addEventListener("change", sync);
+	mode.addEventListener("change", () => {
+		chosen = true;
+		sync();
+	});
 	apply.addEventListener("click", () => {
 		onApply().catch((err) => {
 			console.error("Trifecta Developer Tools: could not set the workflow logging mode", err);
