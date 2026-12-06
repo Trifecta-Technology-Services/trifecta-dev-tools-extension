@@ -94,6 +94,11 @@
 	 * @returns {void}
 	 */
 	function remeasure() {
+		// The floor comes off first. With one in place `scrollHeight` cannot
+		// report anything smaller than the last height written, so the panel
+		// could only ever grow: clearing the status line left the empty
+		// line's height behind at the bottom.
+		document.body.style.minHeight = "";
 		const height = document.body.scrollHeight;
 		document.body.style.minHeight = `${height}px`;
 	}
