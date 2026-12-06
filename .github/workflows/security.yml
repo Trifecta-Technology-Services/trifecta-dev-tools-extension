@@ -38,6 +38,13 @@ jobs:
     # A called job's check is named "<this job's name> / <the called job's name>", so the check is
     # "Security Review / Audit". That is the context to require in branch protection.
     name: Security Review
+    # This repository has refused pull requests from forks at the job level since before the reviews moved out
+    # of it, and that is kept rather than dropped. The called workflow's own condition covers drafts and
+    # Dependabot, and it passes allow_fork_prs: "false" to claude-code-action, but neither stops the job
+    # starting. It is kept here rather than moved into the shared workflow because moving it would change what
+    # a fork pull request does in fifteen other repositories: a job skipped by a condition publishes its check
+    # as "skipped", which GitHub counts as a pass, where the shared gate turns an unreviewed pull request red.
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     # What the called workflow's job asks for. A called workflow cannot exceed its caller's permissions, and one
     # that asks for more than the caller grants ends in a startup failure: no jobs, no check runs and no log.
     permissions:
