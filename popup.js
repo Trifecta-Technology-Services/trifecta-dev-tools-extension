@@ -43,6 +43,10 @@
 	let current = null;
 	let modes = [];
 
+	// True while the environment is being asked, so the dropdown says as
+	// much instead of inviting a choice the panel is about to fill in.
+	let reading = false;
+
 	// Why a write did not land, in the panel's words.
 	const FAILURES = Object.freeze({
 		network: "The environment could not be reached.",
@@ -192,7 +196,9 @@
 		if (current === null) {
 			const placeholder = document.createElement("option");
 			placeholder.value = "";
-			placeholder.textContent = "Choose a mode…";
+			placeholder.textContent = reading
+				? "Reading the current mode…"
+				: "Choose a mode…";
 			mode.appendChild(placeholder);
 		}
 
@@ -304,7 +310,19 @@
 		current = answer.mode;
 
 		host.textContent = answer.host;
+
+		// The Admin Console page carries the mode in its own dropdown, so
+		// `read` has it already. Every other page has to ask.
+		const known = current !== null;
+		reading = !known;
+
 		build();
+
+		// What this environment said last time the panel was open, so the
+		// card is filled as it appears rather than a second later. The
+		// request below still goes out and corrects it.
+		if (reading && answer.cached) take(answer.cached);
+
 		card.hidden = false;
 		remeasure();
 
@@ -318,9 +336,53 @@
 		// Everything above came from what was already known, so the panel is
 		// drawn by now. The mode in force costs a request, so it is asked for
 		// last and fills itself in.
-		if (current === null) {
-			say("Reading the mode in force…");
+		if (!known) {
+			if (current === null) say("Reading the current mode…", "busy");
 			await fillMode();
+		}
+	}
+
+	/**
+	 * Takes what the environment said: the modes it offers and the mode in
+	 * force, or its refusal.
+	 *
+	 * Called twice on a page that needs asking — once with what the
+	 * environment said last time, so the card is filled as it appears, and
+	 * again with the answer to this request.
+	 *
+	 * @param {object} answered - From `read`'s cache or from `readMode`
+	 * @returns {void}
+	 */
+	function take(answered) {
+		// TRIRIGA says so plainly by redirecting the settings page to its
+		// unauthorized page, so this is a refusal rather than a guess. The
+		// card is left on screen rather than hidden, because a control that
+		// has quietly gone leaves the user hunting for it; one that is dead
+		// with the reason beside it does not.
+		if (answered.refused) {
+			mode.disabled = true;
+			apply.disabled = true;
+			build();
+			say("Workflow logging needs admin rights on this environment, and this account has none.");
+			return;
+		}
+
+		// A choice made while this was in flight belongs to the user, and
+		// wins over an answer that has only just arrived.
+		const picked = mode.value || null;
+
+		if (answered.options && answered.options.length) {
+			modes = answered.options.map((option) => ({ ...option, label: option.full }));
+		}
+		current = answered.mode;
+		// A refusal remembered from earlier in the session may have shut
+		// these, and this answer says otherwise.
+		mode.disabled = false;
+		build();
+
+		if (picked) {
+			mode.value = picked;
+			sync();
 		}
 	}
 
@@ -336,44 +398,22 @@
 	 */
 	async function fillMode() {
 		const answered = await admin.readMode(where);
-
-		// TRIRIGA says so plainly by redirecting the settings page to its
-		// unauthorized page, so this is a refusal rather than a guess. The
-		// card is left on screen rather than hidden, because a control that
-		// has quietly gone leaves the user hunting for it; one that is dead
-		// with the reason beside it does not.
-		if (answered && answered.refused) {
-			mode.disabled = true;
-			apply.disabled = true;
-			say("Workflow logging needs admin rights on this environment, and this account has none.");
-			return;
-		}
+		reading = false;
 
 		if (!answered) {
+			build();
 			say("The mode in force could not be read. Choosing one still sets it.");
 			return;
 		}
 
-		// A choice made while this was in flight belongs to the user, and
-		// wins over an answer that has only just arrived.
-		const picked = mode.value || null;
-
-		if (answered.options && answered.options.length) {
-			modes = answered.options.map((option) => ({ ...option, label: option.full }));
+		take(answered);
+		if (!answered.refused) {
+			say(
+				current === null
+					? "The mode in force could not be read. Choosing one still sets it."
+					: "",
+			);
 		}
-		current = answered.mode;
-		build();
-
-		if (picked) {
-			mode.value = picked;
-			sync();
-		}
-
-		say(
-			current === null
-				? "The mode in force could not be read. Choosing one still sets it."
-				: "",
-		);
 	}
 
 	try {

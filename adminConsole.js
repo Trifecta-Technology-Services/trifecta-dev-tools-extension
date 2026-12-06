@@ -113,6 +113,12 @@
 		return SHORT.get(mode.value) || mode.label || mode.value;
 	}
 
+	// What makes a mode worth warning about is read out of the page's own
+	// text where there is any: TRIRIGA already shouts about the dangerous one
+	// in the option's label, so matching on that keeps the warning correct if
+	// IBM ever flags another.
+	const DANGEROUS = /never use .{0,40}production/i;
+
 	/**
 	 * Whether a mode is one to warn about.
 	 *
@@ -122,6 +128,47 @@
 	 */
 	function isDangerous(mode) {
 		return Boolean(mode.danger) || DANGEROUS.test(mode.full || "");
+	}
+
+	// What an environment last said, for as long as this browser session
+	// lasts. `chrome.storage.session` is held in memory and goes when Chrome
+	// does, which is the "once per browser session" this was asked for.
+	//
+	// It is never trusted on its own. The panel draws from it so the card is
+	// filled the moment it appears, and the request still goes out and
+	// corrects it. That is what makes it safe to keep a refusal here: a stale
+	// one on its own would hide the control from somebody entitled to use it,
+	// which is a bug this extension has already shipped once.
+	const LAST_PREFIX = "triChromeTools.wfMode:";
+
+	/**
+	 * What this environment last answered, this browser session.
+	 *
+	 * @param {string} origin - Scheme and host of the environment
+	 * @returns {Promise<object|null>} The last answer, or null
+	 */
+	async function readLast(origin) {
+		try {
+			const held = await chrome.storage.session.get(`${LAST_PREFIX}${origin}`);
+			return held[`${LAST_PREFIX}${origin}`] || null;
+		} catch (err) {
+			return null;
+		}
+	}
+
+	/**
+	 * Remembers what an environment answered until Chrome closes.
+	 *
+	 * @param {string} origin - Scheme and host of the environment
+	 * @param {object} answer - As `probeSettingsPage` reported it
+	 * @returns {Promise<void>}
+	 */
+	async function writeLast(origin, answer) {
+		try {
+			await chrome.storage.session.set({ [`${LAST_PREFIX}${origin}`]: answer });
+		} catch (err) {
+			// Nothing to do: the next popup asks again.
+		}
 	}
 
 	// ---------------------------------------------------------------- probe
@@ -476,6 +523,22 @@
 			return { found: false, reason: "no-tab" };
 		}
 
+		// The mode costs a request, and that request needs only the prefix,
+		// which the pages wrote as they loaded. Where one is remembered, ask
+		// now so the survey below runs beside the request instead of in front
+		// of it. On the app shell the survey spends its whole deadline, which
+		// put most of the panel's wait ahead of the asking rather than beside
+		// it. On the Admin Console page, where the mode can be read off the
+		// dropdown, this costs one request nobody reads; everywhere else it is
+		// the only way to know.
+		const remembered = await triChromeToolsSettings.readBase(origin);
+		const asked = remembered
+			? {
+					base: remembered,
+					answer: askSettingsPage({ tabId: tab.id, base: remembered }),
+				}
+			: null;
+
 		// Nothing below is allowed to keep the panel waiting. This function
 		// answers from what is already known — the tab's address, what the
 		// pages wrote as they loaded, and a survey that is given a moment and
@@ -488,7 +551,9 @@
 					target: { tabId: tab.id, allFrames: true },
 					func: probeFrame,
 				}),
-				600,
+				// A survey that is only confirming a prefix we already have
+				// gets a glance; one the card depends on gets a wait.
+				remembered ? 150 : 600,
 				[],
 			);
 		} catch (err) {
@@ -516,7 +581,7 @@
 		// last of those is a guess, and it is still better than no card: a
 		// wrong prefix costs a write that fails and says so, where no card at
 		// all costs the user the control on a page they are entitled to use.
-		const base = seenPrefix || (await triChromeToolsSettings.readBase(origin)) || FALLBACK_BASE;
+		const base = seenPrefix || remembered || FALLBACK_BASE;
 
 		return {
 			found: true,
@@ -527,6 +592,13 @@
 			// Known here only when the tab is showing the Admin Console.
 			// Everywhere else `readMode` fills it in a moment later.
 			mode: console_ ? console_.mode : null,
+			// The request fired above, where it went out under the prefix we
+			// have settled on. `readMode` waits on this rather than asking
+			// again.
+			pending: asked && asked.base === base ? asked.answer : null,
+			// What this environment said last time the panel was open, so the
+			// card can be filled before the request lands.
+			cached: await readLast(origin),
 			modes:
 				console_ && console_.options && console_.options.length
 					? console_.options.map((option) => ({ ...option, label: option.full }))
@@ -542,13 +614,18 @@
 	 * before it is called. Waiting on this to draw the card is what left the
 	 * popup showing nothing but its own masthead for seconds at a time.
 	 *
+	 * `read` starts that request itself wherever it already knows the prefix,
+	 * so this usually waits only on an answer that is already on its way.
+	 *
 	 * @param {{ tabId: number, base: string }} where - From `read`
 	 * @returns {Promise<object|null>} `{ mode, options }` where the settings
 	 *   page was read, `{ refused: true }` where the account was turned away,
 	 *   or null where neither could be established
 	 */
 	async function readMode(where) {
-		return askSettingsPage(where);
+		const answered = where.pending ? await where.pending : await askSettingsPage(where);
+		if (answered) await writeLast(where.origin, answered);
+		return answered;
 	}
 
 	/**
@@ -626,6 +703,9 @@
 				// The mode is written; a page left showing the old one is
 				// worth a shrug, not a failure.
 			}
+			// The servlet echoed this back, so it is newer than anything the
+			// settings page could tell us.
+			await writeLast(where.origin, { mode: result.echoed, options: null });
 		}
 
 		return result;
