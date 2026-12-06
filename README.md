@@ -329,8 +329,10 @@ environment is what lets `chrome.tabs.query` find a tab on it.
 
 ## Permissions
 
--   storage (so the settings sync with the Chrome profile, and so the
-    `Stay signed in` switch has a per-session area to live in)
+-   storage (so the settings sync with the Chrome profile, so the
+    `Stay signed in` switch has a per-session area to live in, and so workflow
+    logging can keep `triChromeTools.base:<origin>` in `storage.local` and
+    `triChromeTools.wfMode:<origin>` in `storage.session`)
 -   scripting (so `background.js` can inject into the Report Manager frames, and
     the popup can probe the tab and post the workflow logging servlet)
 -   alarms (so the session check survives the service worker being stopped)
