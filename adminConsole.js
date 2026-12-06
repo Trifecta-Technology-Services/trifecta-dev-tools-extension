@@ -577,7 +577,15 @@
 		const console_ = served.find((frame) => frame.mode !== null);
 		const based = served.find((frame) => frame.base);
 
-		const seenPrefix = (console_ && console_.base) || (based && based.base) || null;
+		// Vetted here rather than trusted: this came out of a frame's own
+		// `location.pathname`, and a frame can be sitting on a path that
+		// walks off the origin. `writeBase` refuses one too, but this value
+		// is used below without going back through storage, so the check has
+		// to happen on the value itself.
+		const seenPrefix = triChromeToolsSettings.onOrigin(
+			origin,
+			(console_ && console_.base) || (based && based.base) || null,
+		);
 		if (seenPrefix) await triChromeToolsSettings.writeBase(origin, seenPrefix);
 
 		// What this survey saw, what the pages wrote, or the stock prefix. The

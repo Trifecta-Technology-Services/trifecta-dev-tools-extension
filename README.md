@@ -170,6 +170,17 @@ page it loads on, and the popup reads it from there rather than off the tab in
 front of you — which is what lets the card work on pages that cannot say
 themselves.
 
+A prefix is vetted on the way in and on the way out again, and anything that
+would not stay on the origin it was found on is dropped. It has to be: a
+prefix is the base of a URL, and a pathname such as
+`//elsewhere.example/html/en/default/x` would send the fetch and the post to
+whoever it names. Any site can hand you that pathname in a link, with no
+TRIRIGA script involved, and the content script runs on it like any other page
+on the host. The URL parser makes the call rather than a pattern, because it
+is the same code that resolves the prefix when the request goes out — it knows
+that a leading `//` leaves the origin, and that a backslash is a slash to it,
+which is the case a "starts with one slash" test lets through.
+
 The app shell at `/app/tririga/` is the page that cannot say, and it is where
 most of the day is spent. Where nothing is stored for an environment yet, the
 popup falls back to `/html/en/default` and takes it on trust. On an install

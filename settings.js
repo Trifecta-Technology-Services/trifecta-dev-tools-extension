@@ -47,11 +47,41 @@
 	// the content script rather than messaged to the worker, which is two more
 	// things to be running at the right moment.
 	//
-	// It is a path, not a permission: nothing about the account, and nothing
-	// worth protecting. A prefix that goes out of date is overwritten by the
-	// next page load, and until then costs a write that fails and says so,
-	// because the path either serves the servlet or it does not.
+	// It says nothing about the account, but it is not inert: it is the base
+	// of a URL the popup goes on to fetch and post, so a prefix that does not
+	// stay on its own origin sends those requests to whoever it names. A
+	// pathname like `//elsewhere.example/html/en/default/x` is not exotic —
+	// any site can put one in a link or a `window.open`, no TRIRIGA script
+	// needed, and the content script runs there like anywhere else on the
+	// host. `onOrigin` is what keeps that out, on the way in and on the way
+	// back out again.
+	//
+	// A prefix that merely goes out of date is a different matter and needs
+	// no guarding: the next page load overwrites it, and until then it costs
+	// a write that fails and says so.
 	const BASE_PREFIX = "triChromeTools.base:";
+
+	/**
+	 * A path prefix, but only if it stays on the origin it belongs to.
+	 *
+	 * The URL parser decides, rather than a pattern, because it is the same
+	 * code that will resolve the prefix when the request goes out. It knows
+	 * that `//elsewhere.example/x` leaves the origin, and it knows that
+	 * `/\elsewhere.example/x` does too — a backslash is a slash to it, which
+	 * is the case a "starts with one slash" test waves through.
+	 *
+	 * @param {string} origin - Scheme and host the prefix was found on
+	 * @param {*} base - The path prefix to vet
+	 * @returns {string|null} The prefix, or null if it would go elsewhere
+	 */
+	function onOrigin(origin, base) {
+		if (typeof base !== "string" || base === "") return null;
+		try {
+			return new URL(base, origin).origin === origin ? base : null;
+		} catch (err) {
+			return null;
+		}
+	}
 
 	/**
 	 * Records where an environment's application lives.
@@ -61,6 +91,7 @@
 	 * @returns {Promise<void>}
 	 */
 	async function writeBase(origin, base) {
+		if (!onOrigin(origin, base)) return;
 		try {
 			await chrome.storage.local.set({ [`${BASE_PREFIX}${origin}`]: base });
 		} catch (err) {
@@ -77,7 +108,7 @@
 	async function readBase(origin) {
 		try {
 			const held = await chrome.storage.local.get(`${BASE_PREFIX}${origin}`);
-			return held[`${BASE_PREFIX}${origin}`] || null;
+			return onOrigin(origin, held[`${BASE_PREFIX}${origin}`]);
 		} catch (err) {
 			return null;
 		}
@@ -157,6 +188,7 @@
 	globalThis.triChromeToolsSettings = {
 		writeBase,
 		readBase,
+		onOrigin,
 		DEFAULTS,
 		RESULT_SIZES,
 		RESULT_SIZE_OFF,
