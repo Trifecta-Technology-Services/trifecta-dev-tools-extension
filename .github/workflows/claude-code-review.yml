@@ -10,8 +10,10 @@ name: Claude Code Review
 #   rules and what to check. It is read from the base branch, so a pull request is never reviewed under rules it
 #   changed itself.
 #
-# Everything else - the review, its permission rules and the gate that turns a skipped review red - is in the
-# shared workflow; the README at .github/workflows/README.md there explains it and the traps in it.
+# Everything else - the review, its permission rules and the gate that turns a review red when it ran but
+# produced nothing - is in the shared workflow; the README at .github/workflows/README.md there explains it and
+# the traps in it. That gate is a step inside the review job, so it catches a review that did nothing quietly,
+# and not a run the shared workflow's own `if` stopped before the step: see the job below for what that means.
 #
 # Needs: the Claude GitHub App installed on this repository, and the CLAUDE_CODE_OAUTH_TOKEN secret.
 #

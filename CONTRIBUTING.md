@@ -7,7 +7,7 @@ step, so getting from a clone to a running copy takes about a minute.
 
 Claude writes a good deal of the code here, and the history says so rather than
 hiding it: most commits carry a `Co-Authored-By: Claude` trailer. Two of the
-three checks on every pull request are Claude's as well — a code review and a
+three checks on a pull request are Claude's as well — a code review and a
 security review. We would rather state that plainly than leave you to work it
 out from the trailers.
 

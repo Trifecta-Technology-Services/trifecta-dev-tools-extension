@@ -13,7 +13,7 @@ alarm, the `triChromeTools-keep-alive.jsp` probe path and the
 
 Claude writes a good deal of this code, and the history says so rather than
 hiding it: most commits carry a `Co-Authored-By: Claude` trailer, and two of
-the three checks on every pull request are Claude's. It is an accelerant, and
+the three checks on a pull request are Claude's. It is an accelerant, and
 it decides nothing — a person chooses what to build, judges whether the answer
 is right, and says whether it ships. The reviews run to rules a person wrote,
 and the problems that actually cost something here were found by a person

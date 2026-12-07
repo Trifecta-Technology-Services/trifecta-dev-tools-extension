@@ -194,8 +194,10 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 	);
 	assert.deepStrictEqual(run.injected, [1], "and injects once, into the tab on that origin");
 
-	// An unreadable site list falls back to the defaults, where `sites` is
-	// empty, so nothing is reached at all.
+	// An empty site list, which is what `DEFAULTS` ships and so what a fresh
+	// install has until the developer adds an environment: no origin is
+	// TRIRIGA yet, so none is reached. Read normally — the unreadable case
+	// is the one below.
 	run = world([]);
 	run.poke({ action: POKE, origin: SITE, on: true }, { url: `${OWN}popup.html` });
 	await settled();
