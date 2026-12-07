@@ -38,6 +38,11 @@ contributing from a fork, two green-but-skipped Claude checks are expected and
 not something you can fix from your side — `node --test` is the one that really
 ran.
 
+That is why `node --test` is the only check `main` requires. It is the one that
+runs whatever the pull request is, so it is the only one whose green means the
+same thing every time. The two reviews are read before merging rather than
+enforced.
+
 Nothing merges here because a model said it was fine.
 
 It shows in what the hard parts cost. Three of the sharper problems this

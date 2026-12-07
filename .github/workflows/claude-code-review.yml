@@ -32,7 +32,15 @@ concurrency:
 jobs:
   code-review:
     # A called job's check is named "<this job's name> / <the called job's name>", so the check is
-    # "Claude Code Review / Review". That is the context to require in branch protection.
+    # "Claude Code Review / Review" - the context branch protection would name.
+    #
+    # It is deliberately NOT a required check on `main`, decided 07/12/2026. The shared workflow stops this job
+    # with its own `if` on a pull request from a fork, on a draft, and on a run Dependabot starts - none of them
+    # is given the token a review needs - and a job skipped by a condition publishes its check as "skipped",
+    # which GitHub counts as a pass. Required, it would clear a merge requirement without having reviewed
+    # anything, on exactly the pull requests an outside contribution arrives as. "node --test" is required
+    # instead, because it is the one check that runs in all of those cases, so its green means the same thing
+    # every time. This review is read before merging rather than enforced.
     name: Claude Code Review
     # What the called workflow's job asks for. A called workflow cannot exceed its caller's permissions, and one
     # that asks for more than the caller grants ends in a startup failure: no jobs, no check runs and no log.
