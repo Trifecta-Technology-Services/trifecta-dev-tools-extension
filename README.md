@@ -15,8 +15,12 @@ alarm, the `triChromeTools-keep-alive.jsp` probe path and the
 
 -   Toolbar popup (`popup.html`) saying what the extension is, with a button that
     opens the settings in a new tab
--   Workflow logging control in the popup (`adminConsole.js`), which sets the
-    Admin Console's workflow instance recording mode from any TRIRIGA page
+-   The host of the tab in the popup, small, with a green tick where the tools
+    run on that page and a red cross where they do not
+-   Workflow Agent controls in the popup (`adminConsole.js`), which set the
+    Admin Console's workflow instance recording mode, In Memory Smart Object
+    mode, workflow max threads and max active threads per user from any TRIRIGA
+    page, and are hidden from an account without TRIRIGA admin rights
 -   `Stay signed in` switch in the popup (`keepAlive.js`), which holds a TRIRIGA
     session open while a tab is on it, and is off again at every sign in
 -   Settings page (`options.html`) styled with the Trifecta design tokens
@@ -58,12 +62,47 @@ either needs changing. It loads before the other content scripts and defines
 same file with a `<script>` tag, so there is one definition of a setting
 rather than three.
 
+## The tab's host
+
+Under the blurb the popup shows the host of the tab it is pointed at, small,
+with a green tick in front of it where the tools run on that page and a red
+cross where they do not.
+
+The host rather than the whole address: what follows it on a TRIRIGA page is a
+query string long enough to fill the panel, and it says nothing the user does
+not already have in front of them. Which environment they are on is the part
+they cannot always tell at a glance.
+
+The mark is the point of the line rather than decoration. A tick means the
+page is on your TRIRIGA list *and* Chrome still allows it, which together are
+what make the tools run there; a cross means one of the two is missing.
+
+The host alone proves nothing, which is the trap worth naming. Chrome hands
+over the host of a tab for any origin the extension holds a grant for, a grant
+of every site included, and it does not consult the list. The list is what
+`isTririga` goes by and what `syncContentScripts` registers the content scripts
+for, so a granted origin that is not on it has a host and no tools. The mark
+follows the list, not the host.
+
+Where there is no host there is nothing to name, so the line spends itself on
+the fix instead: *To enable these tools on this page, add the domain to your
+Settings*, with `Settings` a link straight to the page that takes it. A site
+that is granted but not on the list is named with the cross beside it, and the
+note under the line says so in full.
+
+Which of the two is wrong is the most common thing to be wrong, and it used to
+take opening the settings to find out.
+
+The state is in the line as hidden text as well, because a colour and a glyph
+are nothing to a screen reader.
+
 ## Workflow logging from the popup
 
 Everything under *Settings* is a browser preference. Workflow logging is not:
 it is server state, so setting it from the popup changes the TRIRIGA
 environment itself, for everyone using it. The popup treats it as a different
-kind of thing on purpose, and names the host above the control.
+kind of thing on purpose. The host is named at the top of the panel, above
+everything, so the environment is named before anything is written to it.
 
 It works from **any** TRIRIGA page, not only the Admin Console. That is the
 whole point of putting it in the popup: a control you can only reach from the
@@ -108,9 +147,9 @@ shows its own list rather than the one compiled in here.
 
 Where the request lands on `unauthorized.jsp` instead, that is TRIRIGA saying
 plainly that this account may not go near the page, so it is taken as the
-admin check rather than as a failure. The card stays on screen with the reason
-beside it: a control that has quietly gone leaves you hunting for it, where a
-dead one with its reason does not.
+admin check rather than as a failure. Everything in the panel that needs those
+rights then goes, and one line stands in its place saying to sign in as a
+TRIRIGA admin.
 
 Note that the dropdown is `wfInstanceRecordingMode` but the field posts as
 `WF_INSTANCE_SAVE`. The page's own script renames it, so going by the select's
@@ -120,24 +159,87 @@ This contract was read off the wire rather than taken from IBM documentation,
 so treat it as observed behaviour that a release could change. The failure is
 loud if it does: an HTTP status, or a login page where JSON was expected.
 
+### The other three settings
+
+In Memory Smart Object mode, workflow max threads and max active threads per
+user sit on the same page, and the read above already carries all three: one
+`DOMParser` pass takes the lot, so they cost no request of their own.
+
+Writing them is a different contract. There is no servlet: `wfAgentSetting.jsp`
+posts back to itself as an ordinary form, and that form carries an anti-CSRF
+field whose **name** is generated per session.
+
+```
+POST <base>/admin/wfAgentSetting.jsp
+Content-Type: application/x-www-form-urlencoded
+
+<token>=<value>&wfMaxThreads=100&saveWfMaxThreadsAction=1&saveWfMaxThreads=Save
+
+-> 200, the settings page again, showing what it now holds
+```
+
+Three fields of the setting's own, in every case: the control's value, an
+`…Action` flag the page's script raises when the control is touched, and the
+Save button's name and value.
+
+Four fields, and **only** those four. The token is found by elimination — the
+hidden field that is not one of the page's own setting controls — rather than
+by sending every hidden field back. That distinction matters: where the page
+wraps its settings in one form rather than giving each its own, echoing the
+hidden fields back hands it every other setting's `…Action` flag as well, and
+it takes those as an instruction to save those settings too. Nothing is behind
+them, because the post carries only the control being changed, so they are
+written from whatever a missing value parses to. Saving one setting wrote -1
+into the thread counts that way.
+
+More than one hidden field it does not know is a page this code does not
+understand, so the write is refused — the panel says *The settings page is not
+the shape this expects* — rather than guessed at. With none at all the three
+fields are posted without a token, the way the browser would, and TRIRIGA
+decides. `test/write-fields.js` pins the field set against every shape the
+page might have, and the refusal with it.
+
+| Setting                | Control              | Action flag                     | Save button                |
+| ---------------------- | -------------------- | ------------------------------- | -------------------------- |
+| In Memory Smart Object | `debugIMSOMode`      | `saveInMemorySmartObjectModeAction` | `saveInMemorySmartObjectMode` |
+| Max threads            | `wfMaxThreads`       | `saveWfMaxThreadsAction`        | `saveWfMaxThreads`         |
+| Max active per user    | `wfMaxActivePerUser` | `saveWfMaxActivePerUserAction`  | `saveWfMaxActivePerUser`    |
+
+Because the token's name cannot be known in advance, a write fetches the page
+first and reads the field off it, then posts. That is two requests on a
+deliberate click, and it is what makes the token current rather than however
+old the panel is.
+
+There is no JSON to echo the value back either, so the write confirms itself by
+parsing the page that comes back and reading the control again. A value TRIRIGA
+would not take comes back as the one it kept, and the panel says so.
+
+The thread counts are free text on the Admin Console. The panel makes them
+number fields and will not post anything but a positive integer, but it sets no
+ceiling of its own: TRIRIGA's is not knowable from the outside, and a made-up
+one would turn away values the server would have taken.
+
 ### What it can and cannot tell you
 
 The servlet sets the mode and offers no way to ask what it currently is. Only
 the settings page above knows. So:
 
--   On the Admin Console, the dropdown is already in the tab. It is read there
-    and shown as the mode in force, and the Apply button stays dead until you
-    pick a different one.
--   Anywhere else, the settings page is fetched to find out. That costs a
-    request, so the card is drawn from what is already known and the mode
-    fills itself in a moment later, the dropdown reading `Reading the current
-    mode...` until it does.
+-   On the Admin Console, the dropdown is already in the tab, so the card is
+    drawn from it at once. That is a starting point and not the answer: the
+    page saves workflow logging with an XHR and never reloads, so what it
+    shows can be a save behind. The settings page is fetched anyway, and what
+    comes back replaces it.
+-   On any other page there is nothing to draw from, so the card is drawn from
+    what is already known and the mode fills itself in a moment later, the
+    dropdown reading `Reading the current mode...` until it does. It is the
+    same request either way, and Apply appears only once what is in the
+    control differs from what came back.
 -   Where an environment has answered once already this browser session, the
     card opens on what it said rather than on a wait. That is never trusted on
     its own: the request still goes out, and whatever comes back replaces it.
     An answer that does not arrive clears it rather than leaving it standing,
-    because a remembered refusal left in place would shut the control on an
-    account entitled to use it.
+    because a remembered refusal left in place would hide the controls from an
+    account entitled to use them.
 -   Where the page cannot be read at all, the popup says so rather than
     showing a value it has not read. Choosing a mode still sets it.
 
@@ -151,6 +253,34 @@ in step afterwards so the page is not left reporting a mode that is no longer
 in force. Its value is set directly rather than through a `change` event,
 because the page's own `displayConfirm` handler would arm its save button and
 offer to post the value that has just been posted.
+
+### The mark on the toolbar
+
+Two of the four modes carry TRIRIGA's own `NEVER USE IN A PRODUCTION SYSTEM!`
+on them: workflow instance recording set to *Always*, and In Memory Smart
+Object mode set to *Debug*. While an environment is in either, the toolbar
+mark for that tab goes red, so a window left in debug mode says so without
+the panel being opened.
+
+It is set per tab, because the mode belongs to the environment behind the tab
+rather than to the browser: a tab on production is not in trouble because dev
+is. Chrome is told while the panel is open, which means the mark says what
+was true the last time somebody looked. Catching an environment that went bad
+on its own would mean fetching the settings page for every TRIRIGA tab on a
+timer, which is a great deal of traffic for a setting only this panel and the
+Admin Console can change.
+
+Chrome drops a tab's own mark as soon as that tab navigates, so a reload or a
+sign in would otherwise put the purple mark back on an environment that is
+still in the mode — the very window the mark is there for. The panel's
+verdict is kept for the session instead, one key per origin, and the service
+worker paints the mark again when that tab finishes loading. Nothing is
+fetched to do it. An environment the panel has never read has no verdict, and
+a tab the extension holds no grant on reports no address, so both keep
+whatever mark Chrome gives them.
+
+The red mark is the same mark on a `--danger` tile, rendered from
+`icons/trifecta-mark-danger.svg` at the sizes the manifest lists.
 
 ### Knowing where to post
 
@@ -215,6 +345,26 @@ Which mode to warn about is read out of the page for the same reason: the
 warning matches on TRIRIGA's own "never use ... in a production system" text,
 so it stays correct if IBM ever flags another.
 
+### Admin-only controls
+
+Workflow logging is the first control here that needs TRIRIGA admin rights and
+it will not be the last, so the panel groups them rather than special-casing
+this one. They are marked `admin-only` in `popup.html` rather than listed in
+`popup.js`, so a second one is a class on the markup and no change to the
+script, the same way the settings page builds its search index out of the page.
+
+Where the admin check refuses — the settings page redirecting to
+`unauthorized.jsp`, or a write answered with 401 or 403 — every control in the
+group goes at once and one line takes their place, saying to sign in as a
+TRIRIGA admin. They go rather than sitting there dead because there is nothing
+to be done about it from this panel, and a panel of dead controls reads as a
+fault in the extension.
+
+A refusal remembered from earlier in the browser session hides the group the
+same way, and the live answer behind it brings it back where this account is
+entitled to it. An answer that never arrives brings it back too: a remembered
+refusal is never enough on its own to withhold a control.
+
 ### Permissions
 
 No new permissions were needed. `scripting` was already there for the Report
@@ -223,13 +373,17 @@ Manager, and the host permission the user allowed for that site is what makes
 frames. On a site that has not been allowed the URL comes back empty, so the
 panel says there is no TRIRIGA page here rather than failing further in.
 
-Two things are stored, both keyed by origin and neither of them secret. The
+Three things are stored, all keyed by origin and none of them secret. The
 path prefix above is `triChromeTools.base:<origin>` in `chrome.storage.local`,
 which is meant to outlive the browser. What an environment last answered about
 the mode is `triChromeTools.wfMode:<origin>` in `chrome.storage.session`, held
 in memory only, so it goes when Chrome does — a mode is worth not asking for
-twice in a sitting, and not worth remembering past one. `storage.session`
-keeps its default access level, so content scripts cannot read it.
+twice in a sitting, and not worth remembering past one. The third is
+`triChromeTools.danger:<origin>`, also in `chrome.storage.session`: a boolean,
+the panel's own verdict on whether that environment's mark belongs red, which
+is what lets the worker paint it again after a navigation without reading the
+environment a second time. `storage.session` keeps its default access level,
+so content scripts cannot read it.
 
 ## Stay signed in
 
@@ -342,8 +496,9 @@ environment is what lets `chrome.tabs.query` find a tab on it.
 
 -   storage (so the settings sync with the Chrome profile, so the
     `Stay signed in` switch has a per-session area to live in, and so workflow
-    logging can keep `triChromeTools.base:<origin>` in `storage.local` and
-    `triChromeTools.wfMode:<origin>` in `storage.session`)
+    logging can keep `triChromeTools.base:<origin>` in `storage.local`, and
+    `triChromeTools.wfMode:<origin>` and `triChromeTools.danger:<origin>` in
+    `storage.session`)
 -   scripting (so `background.js` can inject into the Report Manager frames, and
     the popup can probe the tab and post the workflow logging servlet)
 -   alarms (so the session check survives the service worker being stopped)
@@ -405,12 +560,13 @@ hand.
 Registering a content script does not reach into a tab that is already open,
 so reload any TRIRIGA tab after adding a site.
 
-From the popup's side the two failures look the same and read differently. A
-tab whose address it can see, that is simply not on the list, is named and left
-at that. A tab it cannot see at all is the one worth flagging, in red, because
-an allowed site always gives up its URL: that is what a TRIRIGA environment
-nobody has added looks like from the popup, so it says to add the address if
-that is what this is.
+From the popup's side the two failures read differently. A tab whose host it
+can see, that is simply not on the list, is named and left at that. A tab it
+cannot see at all is already answered by the line at the top of the panel, with
+a red cross and the way to add the domain, because an allowed site always gives
+up its host: no host is what a TRIRIGA environment nobody has added looks like
+from the popup. It is said there and nowhere else, rather than twice over in
+two sizes.
 
 ## How the toolbar button is styled
 
@@ -560,6 +716,35 @@ retry is deliberately short: long enough for a frame that is still rendering,
 over quickly in the navigation and header frames that will never have a
 dropdown to find.
 
+## Tests
+
+Three Node scripts, no dependencies and no build step. Run them all:
+
+```
+node --test test/*.js
+```
+
+-   `test/popup-loads.js` asks one question: would the popup load? It evaluates
+    the four scripts `popup.html` loads against a stub document whose ids are
+    read out of the markup, so a card whose id is missing or misspelt fails
+    here rather than silently never appearing in Chrome.
+-   `test/write-fields.js` pins what a write puts on the wire: the four fields
+    a save carries, against all three shapes the settings page takes. Echoing
+    back a shared form's other `…Action` flags is what once wrote -1 into the
+    thread counts.
+-   `test/read-settings.js` pins the read that goes with it: one request,
+    absolute and on the origin the panel named, carrying the session cookie;
+    nothing read, fetched or stored once the tab has moved on; and
+    `unauthorized.jsp` the only redirect that counts as a refusal, since
+    taking a sign-in page for one hides the controls from an account that is
+    entitled to them.
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs them on every
+pull request, drafts included, and on every push to `main`, using the runner's
+own Node — nothing to install. Give `node --test` the files as paths rather
+than the `test/` directory: from Node 23 a bare directory matches only
+`*.test.js`-style names, so it finds nothing here and passes anyway.
+
 ## Development notes
 
 -   Files are small and modular; no build step required
@@ -568,6 +753,10 @@ dropdown to find.
 -   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
     brand-purple tile). To regenerate a size:
     `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`
+-   `icons/trifecta-mark-danger.svg` is the same mark on a red tile, and
+    `icons/icon*-danger.png` are rendered from it the same way. It is the
+    `--danger` of `theme.css`, so the toolbar and the panel's own warnings
+    are the one colour.
 
 ## License
 

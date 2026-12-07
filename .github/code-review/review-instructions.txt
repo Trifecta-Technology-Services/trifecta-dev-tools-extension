@@ -42,12 +42,17 @@ the Admin Console HTML `probeSettingsPage` parses with `DOMParser`. It reaches t
 string `setTimeout`; cloned page nodes go through `stripBindings`. The toolbar button carries none of TRIRIGA's
 classes, ids or attributes and stops its events in the capture phase.
 
-**Requests with the TRIRIGA session.** Three, injected into a TRIRIGA tab so they are same-origin, under a `<base>`
+**Requests with the TRIRIGA session.** Four, injected into a TRIRIGA tab so they are same-origin, under a `<base>`
 read from the tab: the `POST` to `admin/wf/wf-config-servlet` (server-wide workflow logging, only on a click), the
-read-only `GET` of `admin/wfAgentSetting.jsp`, and the keep-alive `GET` of the inert
-`triChromeTools-keep-alive.jsp` every four minutes. Flag another host or path, a request from the worker, a shorter
-interval, a new endpoint without a README contract, a write without a click, or reading the session cookie, the
-`tririgaSecurity` token or a credential. `resultSize.js` keeps its `sessionStorage` guard (`pending`, `refused`,
+`GET` of `admin/wfAgentSetting.jsp`, the `POST` of that same page back to itself (the other three Workflow Agent
+settings, server-wide, only on a click), and the keep-alive `GET` of the inert `triChromeTools-keep-alive.jsp`
+every four minutes. That `POST` carries four fields and no others: the control, its `…Action` flag, the Save
+button, and the page's own per-session anti-forgery field, which is read off the page it is about to post to and
+goes nowhere else. The field is taken by elimination, so a page carrying more than one name this code does not
+know is refused rather than guessed at. Flag another host or path, a request from the worker, a shorter interval,
+a new endpoint without a README contract, a write without a click, a write carrying a field the browser's own save
+would not have sent, that anti-forgery field stored, logged or sent anywhere but back to the page it came from, or
+reading the session cookie, the `tririgaSecurity` token or a credential. `resultSize.js` keeps its `sessionStorage` guard (`pending`, `refused`,
 `chosen`), or lists post in a loop. The `Stay signed in` switches live in `storage.session`, off again at every
 sign in. No credentials, tokens, user names or record data in `chrome.storage`, the page's `sessionStorage` or the
 console.
@@ -66,9 +71,13 @@ identifiers the README keeps under the old name, and the `triChromeTools.stay:` 
 trifectatech.co.uk's `tokens.css` (changed there first). Labels, `role="status"` lines and keyboard use (search:
 `/`, `Escape`) stay.
 
-**Tests and docs.** There are no tests; testing is by loading the extension in Chrome, so a missing test is a
-Suggestion, not a finding. `README.md` (features, settings defaults, permissions and what a broad grant costs,
-contracts) and the scan instructions match the code. Bump `version` in `manifest.json` when publishing.
+**Tests and docs.** `test/popup-loads.js`, `test/write-fields.js` and `test/read-settings.js` run with
+`node --test test/*.js`, and `.github/workflows/tests.yml` runs them on every pull request. They are plain Node
+scripts: they evaluate the extension's files against a stub `chrome`, a stub document and a stub page, so they reach
+the injected code and the popup's markup but not Chrome itself. Behaviour beyond them is still checked by loading the
+extension in Chrome. New logic those three could have covered and does not is a finding; a missing test for anything only Chrome can exercise
+is a Suggestion. `README.md` (features, settings defaults, permissions and what a broad grant costs, contracts) and
+the scan instructions match the code. Bump `version` in `manifest.json` when publishing.
 
 # Extra tags
 
@@ -76,6 +85,7 @@ contracts) and the scan instructions match the code. Bump `version` in `manifest
 
 # What the review can't check
 
-There is no CI build or test; `security.yml` runs the security audit. Behaviour needs Chrome with the extension
-loaded unpacked and a TRIRIGA environment (Report Manager, list pages, Admin Console, sign-in and sign-out);
-permission prompts and Chrome's `Site access` need a real browser profile.
+There is no build. `tests.yml` runs the three Node tests and `security.yml` runs the security audit, and neither
+loads the extension. Behaviour needs Chrome with the extension loaded unpacked and a TRIRIGA environment (Report
+Manager, list pages, Admin Console, sign-in and sign-out); permission prompts, Chrome's `Site access`, and anything
+the service worker does on a navigation need a real browser profile.

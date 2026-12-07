@@ -26,6 +26,17 @@
 			</p>
 
 			<!--
+				The tab this panel is pointed at, and whether anything here can
+				see it. A site has to be allowed before Chrome hands over so much
+				as an address, so an address shown at all is most of the answer
+				already; the tick says the rest.
+			-->
+			<p class="url" id="url" hidden>
+				<span class="sr-only" id="url-state"></span>
+				<span id="url-text"></span>
+			</p>
+
+			<!--
 				Stay signed in. Not a stored preference either, but for the
 				opposite reason to the card below: it is meant to be off again at
 				every sign in, so nothing about it is kept past this browser
@@ -50,28 +61,105 @@
 			</section>
 
 			<!--
-				Workflow logging. Unlike the settings, this is not a stored
-				preference: it writes to the TRIRIGA environment in the tab behind
-				this panel, where it applies to everyone using it.
-			-->
-			<section class="card" id="wf" hidden>
-				<h2 class="card-title">Workflow logging</h2>
-				<p class="host" id="wf-host"></p>
+				The Workflow Agent settings. Unlike the settings page, none of
+				these is a stored preference: each writes to the TRIRIGA server in
+				the tab behind this panel, where it applies to everyone using it.
 
-				<label class="sr-only" for="wf-mode">Workflow instance recording mode</label>
-				<select class="select wf-mode" id="wf-mode"></select>
+				All four live on one Admin Console page, so one request fills the
+				lot, and each card writes only its own.
+			-->
+			<section class="card admin-only" id="wf" hidden>
+				<h2 class="card-title">Workflow logging</h2>
+
+				<label class="sr-only" for="wf-control">Workflow instance recording mode</label>
+				<select class="select card-control" id="wf-control"></select>
 
 				<p class="warn" id="wf-warn" hidden>
 					This setting fills the database on a busy system. Never leave it here
 					on production.
 				</p>
 
-				<button class="btn wf-apply" id="wf-apply" type="button" disabled>
-					Apply to this environment
+				<button class="btn card-apply" id="wf-apply" type="button" disabled>
+					Apply to this server
 				</button>
 
 				<p class="status" id="wf-status" role="status" aria-live="polite" hidden></p>
 			</section>
+
+			<section class="card admin-only" id="imso" hidden>
+				<h2 class="card-title">In-memory smart objects</h2>
+
+				<label class="sr-only" for="imso-control">In memory smart object mode</label>
+				<select class="select card-control" id="imso-control"></select>
+
+				<p class="warn" id="imso-warn" hidden>
+					TRIRIGA flags this mode as one never to use on a production system.
+				</p>
+
+				<button class="btn card-apply" id="imso-apply" type="button" disabled>
+					Apply to this server
+				</button>
+
+				<p class="status" id="imso-status" role="status" aria-live="polite" hidden></p>
+			</section>
+
+			<!--
+				The two thread counts. Free text on the Admin Console, and a number
+				field here, so the panel can turn Apply off rather than post
+				something the agent will only reject.
+			-->
+			<section class="card admin-only" id="threads" hidden>
+				<h2 class="card-title">Workflow threads</h2>
+
+				<label class="sr-only" for="threads-control">Workflow max threads</label>
+				<input
+					class="input card-control"
+					id="threads-control"
+					type="number"
+					min="1"
+					step="1"
+					inputmode="numeric"
+				/>
+
+				<button class="btn card-apply" id="threads-apply" type="button" disabled>
+					Apply to this server
+				</button>
+
+				<p class="status" id="threads-status" role="status" aria-live="polite" hidden></p>
+			</section>
+
+			<section class="card admin-only" id="perUser" hidden>
+				<h2 class="card-title">Workflow threads per user</h2>
+
+				<label class="sr-only" for="perUser-control"
+					>Workflow max active threads per user</label
+				>
+				<input
+					class="input card-control"
+					id="perUser-control"
+					type="number"
+					min="1"
+					step="1"
+					inputmode="numeric"
+				/>
+
+				<button class="btn card-apply" id="perUser-apply" type="button" disabled>
+					Apply to this server
+				</button>
+
+				<p class="status" id="perUser-status" role="status" aria-live="polite" hidden></p>
+			</section>
+
+			<!--
+				What stands in for the group above where TRIRIGA says this account
+				is not an administrator. One line covers the lot: everything in
+				the group needs the same rights, so naming them one by one would
+				say the same thing several times over.
+			-->
+			<p class="note muted" id="admin-note" hidden>
+				<strong class="note-title">Admin features are hidden</strong>
+				<span>Sign in as a TRIRIGA admin to use the advanced features.</span>
+			</p>
 
 			<p class="note muted" id="note" hidden>
 				<strong class="note-title" id="note-title">No TRIRIGA page in this tab</strong>

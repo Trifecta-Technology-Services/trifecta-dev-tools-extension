@@ -110,6 +110,42 @@ chrome.permissions.onAdded.addListener(() => {
 chrome.permissions.onRemoved.addListener(() => {
 	syncContentScripts();
 });
+
+// Puts the red mark back after a navigation.
+//
+// `chrome.action.setIcon({ tabId })` sets the mark for one tab, and Chrome
+// drops every value set that way as soon as the tab's top-level document
+// navigates. So a reload, a sign in, or any link out of the page left a
+// purple mark on an environment still in a mode TRIRIGA says never to leave
+// it in — the one case the mark exists for.
+//
+// Nothing is read from the environment here: the panel's own verdict is kept
+// for the session, one key per origin, and this only paints it again. A tab
+// the extension has no grant on reports no `url`, and an origin the panel has
+// never judged is not in the store, so both fall through and keep the mark
+// Chrome has already put back.
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+	if (change.status !== "complete" || !tab || !tab.url) return;
+
+	let origin;
+	try {
+		origin = new URL(tab.url).origin;
+	} catch (error) {
+		return;
+	}
+
+	triChromeToolsSettings
+		.readDanger(origin)
+		.then((danger) => {
+			if (!danger) return null;
+			return chrome.action.setIcon({ tabId, path: triChromeToolsSettings.mark(true) });
+		})
+		.catch((error) => {
+			// The tab has gone, most likely. The panel paints the mark again
+			// the next time it is opened on this environment.
+			console.debug("Trifecta Developer Tools: could not restore the mark", error);
+		});
+});
 chrome.storage.onChanged.addListener((changes, area) => {
 	if (area === "sync" && changes.sites) syncContentScripts();
 });

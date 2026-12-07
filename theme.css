@@ -147,9 +147,10 @@ svg {
 }
 
 /*
- * A button that is off because pressing it would do nothing, not because
- * something is broken: the panel's Apply sits like this whenever the
- * selection is the value already in force.
+ * A button that is off because it is already doing something, not because
+ * something is broken: the panel's Apply sits like this while a save is in
+ * flight. A button that would do nothing at all is taken away instead of
+ * being greyed out, so this is the only state left that shows.
  */
 
 .btn:disabled {

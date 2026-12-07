@@ -114,6 +114,69 @@
 		}
 	}
 
+	// Where the panel's verdict about an environment is kept, one key per
+	// origin, so the worker can put the mark back.
+	//
+	// Chrome drops a tab's own action values whenever its top-level document
+	// navigates, so the red mark the panel set is gone at the next reload or
+	// sign in — which is the very window an environment left in a dangerous
+	// mode sits open for. Only the panel reads a mode, and reading one costs
+	// a request, so the verdict it reached is kept here and the mark is
+	// painted again from it.
+	//
+	// `session` rather than `local`, for the same reason the mode itself is:
+	// a verdict is only as good as the sign in it was read under.
+	const DANGER_PREFIX = "triChromeTools.danger:";
+
+	// The sizes `action.default_icon` lists in the manifest, so Chrome has
+	// the same choice of mark whichever one is up.
+	const MARK_SIZES = Object.freeze([16, 32, 48, 128]);
+
+	/**
+	 * Which mark to put on the toolbar.
+	 *
+	 * @param {boolean} danger - Whether to use the red one
+	 * @returns {object} Paths by size, as `chrome.action.setIcon` takes them
+	 */
+	function mark(danger) {
+		return Object.fromEntries(
+			MARK_SIZES.map((size) => [size, `icons/icon${size}${danger ? "-danger" : ""}.png`]),
+		);
+	}
+
+	/**
+	 * Records whether an environment is in a mode worth a red mark.
+	 *
+	 * @param {string} origin - Scheme and host of the environment
+	 * @param {boolean} danger - What the panel found
+	 * @returns {Promise<void>}
+	 */
+	async function writeDanger(origin, danger) {
+		try {
+			await chrome.storage.session.set({
+				[`${DANGER_PREFIX}${origin}`]: danger === true,
+			});
+		} catch (err) {
+			// Nothing to do: the mark on screen is already right, and the
+			// panel writes this again the next time it is opened.
+		}
+	}
+
+	/**
+	 * What the panel last found about an environment.
+	 *
+	 * @param {string} origin - Scheme and host of the environment
+	 * @returns {Promise<boolean>} True only where the panel said so
+	 */
+	async function readDanger(origin) {
+		try {
+			const held = await chrome.storage.session.get(`${DANGER_PREFIX}${origin}`);
+			return held[`${DANGER_PREFIX}${origin}`] === true;
+		} catch (err) {
+			return false;
+		}
+	}
+
 	// Patterns that mean "every site". `https://*/*` is the one the manifest
 	// asks for; the others are what a profile may still be carrying from the
 	// build that declared `host_permissions: <all_urls>`, because Chrome keeps
@@ -189,6 +252,9 @@
 		writeBase,
 		readBase,
 		onOrigin,
+		mark,
+		writeDanger,
+		readDanger,
 		DEFAULTS,
 		RESULT_SIZES,
 		RESULT_SIZE_OFF,

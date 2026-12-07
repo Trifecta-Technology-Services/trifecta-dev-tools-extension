@@ -1,6 +1,10 @@
 // adminConsole.js
 
-// Workflow instance recording, driven from the extension popup.
+// The Workflow Agent settings, driven from the extension popup.
+//
+// Four of them: workflow instance recording, In Memory Smart Object mode,
+// and the two workflow thread counts. They share a page in the Admin
+// Console, so one request reads the lot.
 //
 // Everything else this extension does is a browser preference: stored in
 // `chrome.storage.sync`, read when a page loads, and visible only to the
@@ -27,6 +31,12 @@
 // Note that the dropdown is `wfInstanceRecordingMode` but the field posts as
 // `WF_INSTANCE_SAVE`: the page's own script renames it, so going by the
 // select's id would be a dead end.
+//
+// The other three have no servlet. They post `wfAgentSetting.jsp` back to
+// itself as an ordinary form, and that form carries an anti-CSRF field
+// whose name is generated per session — so unlike the servlet above, a
+// write there has to read the page first. `postAgentSetting` has the
+// detail and the wire beside it.
 //
 // Exposed on `globalThis` rather than exported, because the popup is a plain
 // page script and the injected functions below have to be serialisable.
@@ -63,7 +73,68 @@
 		},
 	]);
 
-	const SHORT = new Map(MODES.map((mode) => [mode.value, mode.label]));
+	// In Memory Smart Object mode. It sits on the same Admin Console page as
+	// the mode above and is written the same way, so the two cards in the
+	// popup are one piece of code used twice.
+	//
+	// Only the fallback, exactly as `MODES` is: where the page can be read,
+	// its own options win.
+	const IMSO_MODES = Object.freeze([
+		{ value: "NORMAL", label: "Normal", full: "NORMAL" },
+		{
+			value: "DEBUG",
+			label: "Debug",
+			full: "DEBUG*** NEVER USE IN A PRODUCTION SYSTEM! ***",
+			danger: true,
+		},
+	]);
+
+	// What each of the three settings on `wfAgentSetting.jsp` posts, read off
+	// the wire. The page carries one form per setting, and each sends three
+	// things of its own: the control's value, an `…Action` flag the page's
+	// own script raises when the control is touched, and the Save button's
+	// name and value.
+	//
+	// `action` is `save` with `Action` on the end for all three, and it is
+	// still written out rather than derived. These are wire constants; a
+	// reader should be able to match them against a request without first
+	// working out a rule.
+	const SETTINGS = Object.freeze({
+		imso: Object.freeze({
+			field: "debugIMSOMode",
+			action: "saveInMemorySmartObjectModeAction",
+			save: "saveInMemorySmartObjectMode",
+		}),
+		threads: Object.freeze({
+			field: "wfMaxThreads",
+			action: "saveWfMaxThreadsAction",
+			save: "saveWfMaxThreads",
+		}),
+		perUser: Object.freeze({
+			field: "wfMaxActivePerUser",
+			action: "saveWfMaxActivePerUserAction",
+			save: "saveWfMaxActivePerUser",
+		}),
+	});
+
+	// Every name the page uses for a setting of its own, this page's one
+	// dropdown with a servlet behind it included.
+	//
+	// A write sends its own three and the anti-CSRF field, and nothing else.
+	// Sending more is not harmless: where the controls share a form rather
+	// than having one each, echoing the hidden fields back hands the page
+	// every other setting's `…Action` flag as well, and it takes that as an
+	// instruction to save those too — with no value behind them, because the
+	// post carries only the one being changed. That is how saving one
+	// setting came to write -1 into the thread counts.
+	const OURS = Object.freeze([
+		"wfInstanceRecordingMode",
+		...Object.values(SETTINGS).flatMap((one) => [one.field, one.action, one.save]),
+	]);
+
+	const SHORT = new Map(
+		[...MODES, ...IMSO_MODES].map((mode) => [mode.value, mode.label]),
+	);
 
 	// Where the classic application lives on a stock English install.
 	//
@@ -100,10 +171,16 @@
 	 * @returns {Promise<*>} The work's result, or `instead`
 	 */
 	function withDeadline(work, ms, instead) {
+		// A race that is over owes the loser nothing, but an uncleared timer
+		// keeps the popup and the worker awake until it fires anyway — up to
+		// the twenty seconds a write allows itself.
+		let timer;
 		return Promise.race([
 			work,
-			new Promise((resolve) => setTimeout(() => resolve(instead), ms)),
-		]);
+			new Promise((resolve) => {
+				timer = setTimeout(() => resolve(instead), ms);
+			}),
+		]).finally(() => clearTimeout(timer));
 	}
 
 	/**
@@ -168,7 +245,19 @@
 	 */
 	async function writeLast(origin, answer) {
 		try {
-			await chrome.storage.session.set({ [`${LAST_PREFIX}${origin}`]: answer });
+			// Merged rather than replaced: a write confirms one setting and
+			// says nothing about the other three, and overwriting the lot
+			// would empty the card beside it on the next panel.
+			//
+			// A refusal is the exception. It is a verdict on the whole group
+			// rather than on one setting, so an answer that is not one clears
+			// it — merged blindly, the first refusal of a session would
+			// outlive the sign-in that fixed it and keep the group hidden
+			// from an account entitled to it.
+			const held = await readLast(origin);
+			const next = { ...(held || {}), ...answer };
+			if (!answer.refused) delete next.refused;
+			await chrome.storage.session.set({ [`${LAST_PREFIX}${origin}`]: next });
 		} catch (err) {
 			// Nothing to do: the next popup asks again.
 		}
@@ -191,8 +280,35 @@
 	 */
 	function probeFrame() {
 		const match = location.pathname.match(/^(.*?\/html\/[^/]+\/[^/]+)\//);
-		const select = document.getElementById("wfInstanceRecordingMode");
-		const isSelect = Boolean(select) && select.tagName === "SELECT";
+
+		// Both readers are defined in here rather than beside the other
+		// helpers because this function is serialised and injected: it
+		// cannot reach anything in the file around it.
+		const readSelect = (id) => {
+			const select = document.getElementById(id);
+			if (!select || select.tagName !== "SELECT") return null;
+			// The option the server marked, not the one on show. A choice
+			// made on the Admin Console and not saved is still only a
+			// choice, and reading it as the mode in force would have the
+			// panel report an environment as safe on the strength of
+			// somebody having selected `Normal` and walked away.
+			const marked = select.querySelector("option[selected]");
+			return {
+				mode: marked ? marked.value : null,
+				options: Array.from(select.options).map((option) => ({
+					value: option.value,
+					full: (option.textContent || "").replace(/\s+/g, " ").trim(),
+				})),
+			};
+		};
+
+		// The attribute, for the reason above: `value` is whatever has been
+		// typed into the box since the page arrived.
+		const readNumber = (id) => {
+			const input = document.getElementById(id);
+			if (!input || input.tagName !== "INPUT") return null;
+			return { mode: input.getAttribute("value"), options: null };
+		};
 
 		return {
 			host: location.host,
@@ -201,13 +317,12 @@
 			// find a tab on this environment later.
 			origin: location.origin,
 			base: match ? match[1] : null,
-			mode: isSelect ? select.value : null,
-			options: isSelect
-				? Array.from(select.options).map((option) => ({
-						value: option.value,
-						full: (option.textContent || "").replace(/\s+/g, " ").trim(),
-					}))
-				: null,
+			// Null on every page but the Admin Console, which is the only
+			// one carrying the controls.
+			wf: readSelect("wfInstanceRecordingMode"),
+			imso: readSelect("debugIMSOMode"),
+			threads: readNumber("wfMaxThreads"),
+			perUser: readNumber("wfMaxActivePerUser"),
 		};
 	}
 
@@ -232,12 +347,14 @@
 	 * plain question, and one that an account with the rights never gets.
 	 *
 	 * @param {string} base - The application path prefix, from `probeFrame`
+	 * @param {string} origin - The environment the panel named. Anywhere
+	 *   else, nothing is sent.
 	 * @returns {Promise<object|null>} `{ mode, options }` where the page was
 	 *   read, with a null mode if it did not say which is in force;
 	 *   `{ refused: true }` where the account was turned away; or null where
 	 *   neither could be established
 	 */
-	async function probeSettingsPage(base) {
+	async function probeSettingsPage(base, origin) {
 		// Injected into every frame, and every frame but the top one stops
 		// here. Naming a frame to inject into needs its id, and an id read a
 		// moment earlier is a promise this page does not keep: the app shell
@@ -248,6 +365,12 @@
 		// no id at all.
 		if (window !== window.top) return null;
 
+		// The tab can navigate between the panel's read and this probe. What
+		// comes back is stored against the environment the panel named and
+		// decides the colour of its mark, so reading someone else's page
+		// here is worse than not reading one at all.
+		if (location.origin !== origin) return null;
+
 		// TRIRIGA's own name for the page it sends an account to when it will
 		// not let it in. Matched as a whole path segment, and only to decide
 		// between a refusal and not knowing, so a release that renames it
@@ -256,7 +379,7 @@
 
 		let response;
 		try {
-			response = await fetch(`${base}/admin/wfAgentSetting.jsp`, {
+			response = await fetch(new URL(`${base}/admin/wfAgentSetting.jsp`, location.origin).href, {
 				method: "GET",
 				credentials: "same-origin",
 				cache: "no-store",
@@ -306,26 +429,50 @@
 			return null;
 		}
 
-		const select = page.getElementById("wfInstanceRecordingMode");
-
-
-		// Served something that is not the settings page, and not by way of a
-		// redirect that would have said why. Nothing is claimed either way.
-		if (!select || select.tagName !== "SELECT") return null;
-
+		// Defined in here for the same reason as in `probeFrame`: this
+		// function is injected, so it cannot reach the file around it.
+		//
 		// Only an option the page itself marked counts. `select.value` would
 		// hand back the first option where nothing is marked, which is a
 		// guess in the clothes of an answer — and a page that sets its
 		// selection from a script would give exactly that, a script being
 		// what has deliberately not run here.
-		const marked = select.querySelector("option[selected]");
+		const readSelect = (id) => {
+			const select = page.getElementById(id);
+			if (!select || select.tagName !== "SELECT") return null;
+			const marked = select.querySelector("option[selected]");
+			return {
+				mode: marked ? marked.value : null,
+				options: Array.from(select.options).map((option) => ({
+					value: option.value,
+					full: (option.textContent || "").replace(/\s+/g, " ").trim(),
+				})),
+			};
+		};
+
+		// The attribute rather than the property, for the same reason: it is
+		// the value TRIRIGA sent, before a script of its own could touch it.
+		const readNumber = (id) => {
+			const input = page.getElementById(id);
+			if (!input || input.tagName !== "INPUT") return null;
+			return { mode: input.getAttribute("value"), options: null };
+		};
+
+		const wf = readSelect("wfInstanceRecordingMode");
+
+		// Served something that is not the settings page, and not by way of a
+		// redirect that would have said why. Nothing is claimed either way.
+		// Judged on the workflow dropdown alone, because it is the one
+		// control this page has carried on every release the extension has
+		// met; a release that drops one of the others should cost that card
+		// rather than the lot.
+		if (!wf) return null;
 
 		return {
-			mode: marked ? marked.value : null,
-			options: Array.from(select.options).map((option) => ({
-				value: option.value,
-				full: (option.textContent || "").replace(/\s+/g, " ").trim(),
-			})),
+			wf,
+			imso: readSelect("debugIMSOMode"),
+			threads: readNumber("wfMaxThreads"),
+			perUser: readNumber("wfMaxActivePerUser"),
 		};
 	}
 
@@ -347,16 +494,30 @@
 	 *
 	 * @param {string} base - The application path prefix, from `probeFrame`
 	 * @param {string} target - The mode value to set
+	 * @param {string} origin - The environment the panel named. Anywhere
+	 *   else, nothing is sent.
 	 * @returns {Promise<object>} What happened, for the popup to report
 	 */
-	async function postMode(base, target) {
+	async function postMode(base, target, origin) {
 		// Every frame but the top one stands down, for the reason given on
 		// `probeSettingsPage`: a frame named by id may be gone by the time
 		// the call reaches it, and a write that never ran is worse than one
 		// that did.
 		if (window !== window.top) return null;
 
-		const url = `${base}/admin/wf/wf-config-servlet`;
+		// The tab can navigate between the panel's read and this write, and
+		// `base` is a path, so the post would resolve against whatever
+		// document is here now — a session timeout redirecting to a sign-in
+		// host is enough. The panel named one environment, and this is not
+		// it.
+		if (location.origin !== origin) return { ok: false, reason: "lost", url: "" };
+
+		// Resolved against the origin rather than left relative: a page can
+		// carry a `<base href>`, and `fetch` honours it, which would hand a
+		// root-relative path to another host while `location` still says
+		// this one. `.href` because a URL object is not structured-cloneable
+		// and `url` goes back to the popup.
+		const url = new URL(`${base}/admin/wf/wf-config-servlet`, location.origin).href;
 		const body = new URLSearchParams({
 			action: "setWFInstanceRecording",
 			WF_INSTANCE_SAVE: target,
@@ -371,9 +532,24 @@
 				credentials: "same-origin",
 				headers: { "Content-Type": "application/x-www-form-urlencoded" },
 				body: body.toString(),
+				// `manual` rather than `error`: the body is still never
+				// re-sent anywhere, and a redirect is TRIRIGA's own way of
+				// saying the session has gone or the account is not an
+				// administrator. `error` rejected on all of them, and the
+				// panel then blamed the network.
+				redirect: "manual",
 			});
 		} catch (err) {
 			return { ok: false, reason: "network", message: String(err), url };
+		}
+
+		// A redirect, not followed: an opaque response carries status 0 and
+		// no body, so it has to be read before anything that looks at either.
+		// This is what a timed-out session and an account without the rights
+		// both look like here, and `not-json` is the line the panel has for
+		// that pair.
+		if (response.type === "opaqueredirect") {
+			return { ok: false, reason: "not-json", url };
 		}
 
 		// An account that is not an administrator is turned away by status
@@ -415,23 +591,220 @@
 	}
 
 	/**
-	 * Puts the Admin Console's own dropdown in step with a mode just written.
+	 * Posts one of the settings that `wfAgentSetting.jsp` writes itself.
+	 *
+	 * Unlike workflow instance recording, these three have no servlet behind
+	 * them: the page posts back to itself as an ordinary form, and it carries
+	 * an anti-CSRF field whose *name* is generated per session. That name
+	 * cannot be known in advance, so the page is fetched first and the field
+	 * read off it, and the post follows carrying it.
+	 *
+	 * The extra fetch is not a cost worth avoiding. It is one request on a
+	 * deliberate click, it means the token is current rather than however old
+	 * the panel is, and the answer to the post is the page again — which is
+	 * how the write confirms itself, there being no JSON here to echo
+	 * anything back.
+	 *
+	 * The wire, for the record:
+	 *
+	 *   POST <base>/admin/wfAgentSetting.jsp
+	 *   Content-Type: application/x-www-form-urlencoded
+	 *   <token>=<value>&wfMaxThreads=100
+	 *     &saveWfMaxThreadsAction=1&saveWfMaxThreads=Save
+	 *   -> 200, the settings page again, showing what it now holds
+	 *
+	 * @param {string} base - The application path prefix, from `probeFrame`
+	 * @param {{ field: string, action: string, save: string }} setting - One
+	 *   of `SETTINGS`
+	 * @param {string} target - The value to set
+	 * @param {string[]} ours - `OURS`: the names this page uses for its own
+	 *   settings, which are the ones a write must not echo back
+	 * @param {string} origin - The environment the panel named. Anywhere
+	 *   else, nothing is sent.
+	 * @returns {Promise<object>} What happened, for the popup to report
+	 */
+	async function postAgentSetting(base, setting, target, ours, origin) {
+		// Every frame but the top one stands down, for the reason given on
+		// `probeSettingsPage`.
+		if (window !== window.top) return null;
+
+		// The tab can navigate between the panel's read and this write, and
+		// `base` is a path, so the post would resolve against whatever
+		// document is here now — a session timeout redirecting to a sign-in
+		// host is enough. The panel named one environment, and this is not
+		// it.
+		if (location.origin !== origin) return { ok: false, reason: "lost", url: "" };
+
+		// Resolved against the origin, for the reason given on `postMode`.
+		const url = new URL(`${base}/admin/wfAgentSetting.jsp`, location.origin).href;
+
+		/**
+		 * Fetches the page and parses it.
+		 *
+		 * @param {object} init - Anything to add to the request
+		 * @returns {Promise<object>} `{ page }`, or a failure for the popup
+		 */
+		const load = async (init) => {
+			let response;
+			try {
+				response = await fetch(url, {
+					credentials: "same-origin",
+					cache: "no-store",
+					signal: AbortSignal.timeout(8000),
+					...init,
+				});
+			} catch (err) {
+				return { ok: false, reason: "network", message: String(err), url };
+			}
+
+			// A redirect the POST did not follow. The settings page is
+			// where this ends up when the session has gone mid-write, and
+			// `no-control` is the line for a page that came back without
+			// the setting on it — which is what a login page is.
+			if (response.type === "opaqueredirect") {
+				return { ok: false, reason: "no-control", url };
+			}
+
+			// An account that is not an administrator is turned away by
+			// status rather than by an answer, which is worth separating
+			// from any other failing status: there is nothing the user can
+			// do about it here.
+			if (response.status === 401 || response.status === 403) {
+				return { ok: false, reason: "forbidden", status: response.status, url };
+			}
+			if (!response.ok) return { ok: false, reason: "http", status: response.status, url };
+
+			try {
+				const body = await response.text();
+				// `DOMParser` runs no scripts and loads nothing, so what it
+				// holds is the markup TRIRIGA sent and nothing a script did
+				// to it afterwards.
+				return { ok: true, page: new DOMParser().parseFromString(body, "text/html") };
+			} catch (err) {
+				return { ok: false, reason: "no-control", url };
+			}
+		};
+
+		/**
+		 * What the page says this setting now holds.
+		 *
+		 * @param {Document} page - The parsed settings page
+		 * @returns {string|null} The value, or null where the control is gone
+		 */
+		const current = (page) => {
+			const control = page.getElementById(setting.field);
+			if (!control) return null;
+			if (control.tagName === "SELECT") {
+				const marked = control.querySelector("option[selected]");
+				return marked ? marked.value : null;
+			}
+			return control.getAttribute("value");
+		};
+
+		const before = await load({ method: "GET" });
+		if (!before.ok) return before;
+
+		const control = before.page.getElementById(setting.field);
+		// The page came back without the control on it, which is what a login
+		// page or an error page looks like from here.
+		if (!control) return { ok: false, reason: "no-control", url };
+
+		// The anti-CSRF field, found by elimination: it is the hidden field
+		// that is not one of the page's own setting controls. Its name is
+		// generated per session, so there is nothing else to recognise it by.
+		//
+		// Scoped to the control's form where there is one, and to the page
+		// where there is not — some releases wrap the lot in a single form,
+		// and a token that cannot be found is a write that cannot land.
+		const skip = new Set(ours);
+		const strangers = [
+			...(control.closest("form") || before.page).querySelectorAll(
+				'input[type="hidden"][name]',
+			),
+		].filter((hidden) => !skip.has(hidden.name));
+
+		// One stranger is the token. More than one is a page this does not
+		// understand, and sending the lot is exactly how the thread counts
+		// came to be -1: anything here the browser's own save would not have
+		// sent can be read by the page as another instruction. Better to
+		// write nothing and say so.
+		if (strangers.length > 1) return { ok: false, reason: "token", url };
+
+		const body = new URLSearchParams();
+		// None at all is a page with no token to send, which posts as the
+		// browser would and is refused by TRIRIGA if it was wanted.
+		for (const token of strangers) body.set(token.name, token.value);
+
+		body.set(setting.field, target);
+		// The flag the page's own script raises when the control is touched,
+		// and the Save button's name and value. Together they are what tells
+		// the page which of its settings to write.
+		body.set(setting.action, "1");
+		body.set(setting.save, "Save");
+
+		const after = await load({
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: body.toString(),
+			// `manual` rather than `error`, for the reason given on
+			// `postMode`: the body is never re-sent anywhere, and a redirect
+			// still has to be read as a redirect.
+			redirect: "manual",
+		});
+		if (!after.ok) return after;
+
+		// The answer is the settings page again, so the write confirms itself
+		// the only way it can here: by saying what the page now holds.
+		const echoed = current(after.page);
+		if (echoed === null) return { ok: false, reason: "no-control", url };
+		if (echoed !== target) return { ok: false, reason: "refused", echoed, url };
+
+		return { ok: true, echoed, url };
+	}
+
+	/**
+	 * Puts the Admin Console's own control in step with a value just written.
 	 *
 	 * Injected into every frame, because the Admin Console is often in a
 	 * child frame and this is the one thing that has to happen where the
-	 * dropdown is. A frame without one does nothing, so it is harmless
+	 * control is. A frame without one does nothing, so it is harmless
 	 * everywhere else.
 	 *
 	 * Its value is set directly rather than through a `change` event, because
 	 * the page's own handler would arm its save button and offer to post the
 	 * very value we have just posted.
 	 *
-	 * @param {string} target - The mode value that was written
+	 * @param {string} id - The control's id on the page
+	 * @param {string} target - The value that was written
+	 * @param {string} origin - The environment the panel named. Anywhere
+	 *   else, nothing is sent.
 	 * @returns {void}
 	 */
-	function syncDropdown(target) {
-		const select = document.getElementById("wfInstanceRecordingMode");
-		if (select && select.tagName === "SELECT") select.value = target;
+	function syncControl(id, target, origin) {
+		// The write landed on the environment the panel named; by now the tab
+		// may be somewhere else, and another page's field of the same id is
+		// none of our business.
+		if (location.origin !== origin) return;
+
+		const control = document.getElementById(id);
+		if (!control) return;
+
+		if (control.tagName === "SELECT") {
+			control.value = target;
+			// The marked option as well as the showing one, because that is
+			// what `probeFrame` reads back: left alone, a tab sitting on the
+			// Admin Console would go on reporting the mode this write has
+			// just replaced.
+			for (const option of control.options) {
+				option.toggleAttribute("selected", option.value === target);
+			}
+			return;
+		}
+
+		if (control.tagName === "INPUT") {
+			control.value = target;
+			control.setAttribute("value", target);
+		}
 	}
 
 	// ------------------------------------------------------------- the API
@@ -487,9 +860,10 @@
 	/**
 	 * Looks at the tab the user is on and works out what can be done there.
 	 *
-	 * @returns {Promise<object>} `{ found: true, ... }` with where to write,
-	 *   whether this account is allowed to, and the mode in force where it
-	 *   could be read; or `{ found: false, reason }`
+	 * @returns {Promise<object>} `{ found: true, ... }` with the host, where to
+	 *   write, whether this account is allowed to, and the mode in force where
+	 *   it could be read; or `{ found: false, reason }`, with the host where
+	 *   there was one to read
 	 */
 	async function read() {
 		let tab;
@@ -531,9 +905,10 @@
 		// now so the survey below runs beside the request instead of in front
 		// of it. On the app shell the survey spends its whole deadline, which
 		// put most of the panel's wait ahead of the asking rather than beside
-		// it. On the Admin Console page, where the mode can be read off the
-		// dropdown, this costs one request nobody reads; everywhere else it is
-		// the only way to know.
+		// it. The answer is wanted even on the Admin Console page: its own
+		// controls fill the cards first, but that page saves workflow logging
+		// with an XHR and never reloads, so what it shows can be a save
+		// behind.
 		const remembered = await triChromeToolsSettings.readBase(origin);
 		const asked = remembered
 			? {
@@ -573,8 +948,14 @@
 			.filter((frame) => /^https?:\/\//.test(frame.origin || ""));
 
 		// The frame showing the Admin Console, if the tab has one: the only
-		// frame that can say which mode is in force without asking for it.
-		const console_ = served.find((frame) => frame.mode !== null);
+		// frame carrying the settings, and so the only one that can fill the
+		// cards before the request lands. What it holds is a first draw
+		// rather than an answer — the page's own Save of workflow logging is
+		// an XHR that never reloads it — so `readMode` corrects it either
+		// way. Any one of the four controls is enough to recognise it by.
+		const console_ = served.find(
+			(frame) => frame.wf || frame.imso || frame.threads || frame.perUser,
+		);
 		const based = served.find((frame) => frame.base);
 
 		// Vetted here rather than trusted: this came out of a frame's own
@@ -600,20 +981,20 @@
 			base,
 			host,
 			origin,
-			// Known here only when the tab is showing the Admin Console.
-			// Everywhere else `readMode` fills it in a moment later.
-			mode: console_ ? console_.mode : null,
+			// Filled here only where the tab is showing the Admin Console,
+			// and only as a first draw: `readMode` replaces them whatever
+			// the page says. Each is `{ mode, options }` or null.
+			wf: console_ ? console_.wf : null,
+			imso: console_ ? console_.imso : null,
+			threads: console_ ? console_.threads : null,
+			perUser: console_ ? console_.perUser : null,
 			// The request fired above, where it went out under the prefix we
 			// have settled on. `readMode` waits on this rather than asking
 			// again.
 			pending: asked && asked.base === base ? asked.answer : null,
 			// What this environment said last time the panel was open, so the
-			// card can be filled before the request lands.
+			// cards can be filled before the request lands.
 			cached: await readLast(origin),
-			modes:
-				console_ && console_.options && console_.options.length
-					? console_.options.map((option) => ({ ...option, label: option.full }))
-					: MODES.map((mode) => ({ ...mode })),
 		};
 	}
 
@@ -655,7 +1036,7 @@
 				chrome.scripting.executeScript({
 					target: { tabId: where.tabId, allFrames: true },
 					func: probeSettingsPage,
-					args: [where.base],
+					args: [where.base, where.origin],
 				}),
 				5000,
 				[],
@@ -671,22 +1052,36 @@
 	}
 
 	/**
-	 * Sets the mode on the environment the popup is pointed at.
+	 * Sets one of the four settings on the environment the popup is pointed
+	 * at.
+	 *
+	 * Workflow instance recording has a servlet of its own and answers in
+	 * JSON; the other three are written by posting the settings page back to
+	 * itself. That is the whole of the difference, and it is why the poster
+	 * is chosen here rather than in the popup, which should not have to know.
 	 *
 	 * @param {{ tabId: number, base: string }} where - From `read`
-	 * @param {string} target - The mode value to set
+	 * @param {string} key - `wf`, `imso`, `threads` or `perUser`
+	 * @param {string} target - The value to set
 	 * @returns {Promise<object>} What happened, for the popup to report
 	 */
-	async function write(where, target) {
+	async function write(where, key, target) {
+		const onServlet = key === "wf";
+		const id = onServlet ? "wfInstanceRecordingMode" : SETTINGS[key].field;
+
 		let results;
 		try {
 			results = await withDeadline(
 				chrome.scripting.executeScript({
 					target: { tabId: where.tabId, allFrames: true },
-					func: postMode,
-					args: [where.base, target],
+					func: onServlet ? postMode : postAgentSetting,
+					args: onServlet
+						? [where.base, target, where.origin]
+						: [where.base, SETTINGS[key], target, OURS, where.origin],
 				}),
-				8000,
+				// The page-posted ones fetch before they post, and each
+				// request has eight seconds of its own.
+				onServlet ? 8000 : 20000,
 				[],
 			);
 		} catch (err) {
@@ -704,19 +1099,21 @@
 				await withDeadline(
 					chrome.scripting.executeScript({
 						target: { tabId: where.tabId, allFrames: true },
-						func: syncDropdown,
-						args: [target],
+						func: syncControl,
+						args: [id, target, where.origin],
 					}),
 					2000,
 					[],
 				);
 			} catch (err) {
-				// The mode is written; a page left showing the old one is
+				// The value is written; a page left showing the old one is
 				// worth a shrug, not a failure.
 			}
-			// The servlet echoed this back, so it is newer than anything the
-			// settings page could tell us.
-			await writeLast(where.origin, { mode: result.echoed, options: null });
+			// The environment echoed this back, so it is newer than anything
+			// the settings page could tell us.
+			await writeLast(where.origin, {
+				[key]: { mode: result.echoed, options: null },
+			});
 		}
 
 		return result;
@@ -724,6 +1121,7 @@
 
 	globalThis.triChromeToolsAdmin = {
 		MODES,
+		IMSO_MODES,
 		modeLabel,
 		isDangerous,
 		isTririga,

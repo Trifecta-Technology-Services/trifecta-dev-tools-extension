@@ -1,0 +1,45 @@
+name: Tests
+
+# The repo's own checks, on every pull request and on main. They are plain Node scripts with no dependencies and no
+# build step, so this is `node --test` over the files in `test/` and nothing else: no package.json, no install step,
+# no test framework.
+#
+# The file list is a shell glob rather than `node --test test/`, because from Node 23 a bare directory matches only
+# `*.test.js`-style names. That form finds nothing here and still exits 0 — a green check that ran no tests. Named
+# paths are run whatever they are called, on every Node version the runners have carried.
+#
+# Drafts are tested too, unlike the two Claude reviews: a run costs seconds, and a red check on a draft is the point.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: node --test
+    runs-on: ubuntu-latest
+    # The suite runs in seconds. A minute is already a hung test, and a hung
+    # one here holds the security review for its own full wait.
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner's own Node, so there is no action to pin and no toolchain to keep in step with anything. The
+      # tests pass on 16 and on 26; the version is logged for the day one of them only fails here.
+      - name: Run the tests
+        run: |
+          node --version
+          node --test test/*.js
