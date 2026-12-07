@@ -24,9 +24,21 @@ written down, about this extension, so a review has something specific to hold
 code against instead of generic advice. A model is very good at applying a rule
 like that consistently. Deciding the rule was worth having is the human half.
 
-Both reviews are deliberately set to fail loudly when they cannot run rather
-than report a pass nobody earned, because a green check that never ran is worse
-than no check at all. Nothing merges here because a model said it was fine.
+Where a review cannot run it is meant to say so rather than stay quiet. A pull
+request that edits the review workflows themselves gets a red check, because
+claude-code-action refuses to run against a workflow differing from the copy on
+its own default branch — so a person reads that change instead.
+
+Three cases skip rather than fail, and it is worth knowing which, because a
+skipped job publishes its check as *skipped*, and GitHub counts that as a pass:
+**a pull request from a fork, a draft, and a run Dependabot starts.** None of
+them is given the token a review needs. So those read green without having been
+reviewed, and a maintainer reads them by hand before merging. If you are
+contributing from a fork, two green-but-skipped Claude checks are expected and
+not something you can fix from your side — `node --test` is the one that really
+ran.
+
+Nothing merges here because a model said it was fine.
 
 It shows in what the hard parts cost. Three of the sharper problems this
 codebase has met are written up in the README, and not one of them came from a
