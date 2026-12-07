@@ -11,7 +11,7 @@ runs in. Reports are welcome.
 **Please do not open a public issue.** Use GitHub's private vulnerability
 reporting instead:
 
-[**Report a vulnerability**](https://github.com/gouldjames/trifecta-developer-tools-ext/security/advisories/new)
+[**Report a vulnerability**](https://github.com/gouldjames/trifecta-dev-tools-extension/security/advisories/new)
 
 That opens a private advisory visible only to you and the maintainers. If you
 cannot use it, contact Trifecta Technology Services through
