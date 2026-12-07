@@ -5,8 +5,13 @@ node_modules/
 dist/
 .vscode/
 
-# Impeccable keeps its per-session cache here; the shared config is tracked.
-.impeccable/hook.cache.json
+# Local tooling, not part of the extension. None of it is needed to load, test or
+# review this code, and a public repository is the wrong place to publish one
+# developer's plugin marketplaces or a detector suppression. `.claude/` itself is
+# left tracked, so genuinely project-wide settings can still be shared.
+.claude/settings.local.json
+.claude/worktrees/
+.impeccable/
 
 # Never commit a packed build or its signing key. The key for the predecessor
 # extension sits in the parent folder of this checkout, so a stray copy or an
