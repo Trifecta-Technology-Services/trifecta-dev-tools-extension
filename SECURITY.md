@@ -29,7 +29,7 @@ Please do not test against a TRIRIGA environment you are not authorised to use.
 
 ## What happens next
 
-We aim to acknowledge a report within five working days, and to tell you what we
+We aim to acknowledge a report within ten working days, and to tell you what we
 think of it — including that we think it is not a problem, and why — rather than
 leaving you without an answer. If a fix is needed we will agree the timing with
 you before anything is published, and credit you in the advisory unless you
