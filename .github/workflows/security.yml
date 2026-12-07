@@ -9,8 +9,10 @@ name: Security Review
 # - .github/security-review/scan-instructions.txt, which says what this repository is, who can attack it, what to
 #   look for and what to leave out.
 #
-# Everything else - the audit, its permission rules and the gate that turns a skipped audit red - is in the shared
-# workflow; the README at .github/workflows/README.md there explains it and the traps in it.
+# Everything else - the audit, its permission rules and the gate that turns an audit red when it ran but produced
+# nothing - is in the shared workflow; the README at .github/workflows/README.md there explains it and the traps
+# in it. That gate is a step inside the audit job, so it catches an audit that did nothing quietly, and not a run
+# the shared workflow's own `if` stopped before the step: see the job below for what that means.
 #
 # Needs: the Claude GitHub App installed on this repository, and the CLAUDE_CODE_OAUTH_TOKEN secret.
 #
@@ -36,7 +38,15 @@ concurrency:
 jobs:
   security-review:
     # A called job's check is named "<this job's name> / <the called job's name>", so the check is
-    # "Security Review / Audit". That is the context to require in branch protection.
+    # "Security Review / Audit" - the context branch protection would name.
+    #
+    # It is deliberately NOT a required check on `main`, decided 07/12/2026. The shared workflow stops this job
+    # with its own `if` on a pull request from a fork, on a draft, and on a run Dependabot starts - none of them
+    # is given the token a review needs - and a job skipped by a condition publishes its check as "skipped",
+    # which GitHub counts as a pass. Required, it would clear a merge requirement without having reviewed
+    # anything, on exactly the pull requests an outside contribution arrives as. "node --test" is required
+    # instead, because it is the one check that runs in all of those cases, so its green means the same thing
+    # every time. This review is read before merging rather than enforced.
     name: Security Review
     # No condition here. This repository had refused pull requests from forks at the job level since before the
     # reviews moved out of it, and the clause doing that was kept on this job when they did - but on 06/12/2026
