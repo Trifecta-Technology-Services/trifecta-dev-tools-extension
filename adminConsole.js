@@ -826,37 +826,7 @@
 	 * @returns {Promise<boolean>} True when the tab is on an added site
 	 */
 	async function isTririga(url) {
-		let patterns;
-		try {
-			({ sites: patterns } = await triChromeToolsSettings.read());
-		} catch (err) {
-			return false;
-		}
-
-		return patterns.some((pattern) => {
-			const parts = pattern.match(/^(\*|https?|file|ftp):\/\/([^/]+)(\/.*)$/);
-			if (!parts) return false;
-			const [, scheme, hostPattern, pathPattern] = parts;
-			// `*` is escaped along with the rest and put back as `.*`
-			// below; leaving it out here would compile the `/*` that ends
-			// every match pattern as "zero or more slashes", which matches
-			// the host root and nothing under it.
-			const escape = (text) => text.replace(/[.+?^${}()|[\]\\*]/g, "\\$&");
-			const host =
-				hostPattern === "*"
-					? "[^/]+"
-					: hostPattern.startsWith("*.")
-						? `(?:[^/]+\\.)?${escape(hostPattern.slice(2))}`
-						: escape(hostPattern);
-			const source =
-				`^${scheme === "*" ? "https?" : scheme}://${host}` +
-				`${escape(pathPattern).replace(/\\\*/g, ".*")}$`;
-			try {
-				return new RegExp(source).test(url);
-			} catch (err) {
-				return false;
-			}
-		});
+		return triChromeToolsSettings.onSite(url);
 	}
 
 	/**

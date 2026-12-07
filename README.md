@@ -479,6 +479,24 @@ Nothing comes back by reply. The worker records what each check found in the
 same storage area, and the popup follows it through `onChanged`, so the line
 under the switch keeps up while the panel sits open.
 
+Two things are checked before anything is injected, because the origin that
+decides which tabs are reached arrives from two places that cannot vouch for
+it. The listener takes only the extension's own pages: a content script
+carries a `tab` on its sender and an extension page does not, and the sender's
+URL has to sit under `chrome.runtime.getURL("")`. A web page cannot reach
+`chrome.runtime` at all without `externally_connectable`, which this extension
+does not declare, but that is the manifest's doing rather than the handler's.
+
+And `touch` vets the origin against the site list, because the alarm reaches
+it with no sender to vet. A site removed on the settings page leaves its
+switch behind in `storage.session` until the browser closes, and a held grant
+of every site would otherwise make every stored origin somewhere this injects.
+Nothing is written when the answer is no: turning the switch off there would
+destroy state over what may be a passing storage error, and an alarm that
+declines to touch an origin costs nothing. The list is read through
+`triChromeToolsSettings.onSite`, which is the same answer `syncContentScripts`
+and the popup go by — one definition rather than three.
+
 ### Permissions
 
 One new permission: `alarms`. Chrome shows no warning for it. `storage` and
@@ -720,7 +738,7 @@ dropdown to find.
 
 ## Tests
 
-Three Node scripts, no dependencies and no build step. Run them all:
+Four Node scripts, no dependencies and no build step. Run them all:
 
 ```
 node --test test/*.js
@@ -740,6 +758,11 @@ node --test test/*.js
     `unauthorized.jsp` the only redirect that counts as a refusal, since
     taking a sign-in page for one hides the controls from an account that is
     entitled to them.
+-   `test/keep-alive-gates.js` pins who may ask for a session check and which
+    environments one may reach: a content script and a stranger's extension
+    page are both turned away, the alarm reaches only an origin still on the
+    site list, and an unreadable list or an all-sites pattern in it reaches
+    nothing. Removing either gate turns this red.
 
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs them on every
 pull request, drafts included, and on every push to `main`, using the runner's

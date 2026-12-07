@@ -242,6 +242,62 @@
 	}
 
 	/**
+	 * Whether a URL sits on one of the TRIRIGA sites that were added.
+	 *
+	 * The `sites` setting is the only record of which origins are TRIRIGA.
+	 * Chrome's grants cannot answer it: a grant of every site — from its own
+	 * extensions page, or kept from the build that declared `<all_urls>` —
+	 * would make every tab a TRIRIGA one, which is how the content scripts
+	 * once came to run on every page the developer visited.
+	 *
+	 * Lives here rather than beside one caller because three of them need the
+	 * same answer: `syncContentScripts` when it registers, the popup before it
+	 * reads or writes an environment, and `keepAlive` before it injects.
+	 *
+	 * Fails closed. An unreadable settings area falls back to the defaults,
+	 * where `sites` is empty, so every URL is refused rather than waved
+	 * through on a storage error.
+	 *
+	 * @param {string} url - The URL to test, not a bare origin: every pattern
+	 *   ends in `/*`, so pass `${origin}/` to ask about an origin itself
+	 * @returns {Promise<boolean>} True when a pattern matches
+	 */
+	async function onSite(url) {
+		let patterns;
+		try {
+			({ sites: patterns } = await read());
+		} catch (err) {
+			return false;
+		}
+
+		return patterns.some((pattern) => {
+			if (EVERY_SITE.includes(pattern)) return false;
+			const parts = pattern.match(/^(\*|https?|file|ftp):\/\/([^/]+)(\/.*)$/);
+			if (!parts) return false;
+			const [, scheme, hostPattern, pathPattern] = parts;
+			// `*` is escaped along with the rest and put back as `.*` below;
+			// leaving it out here would compile the `/*` that ends every match
+			// pattern as "zero or more slashes", which matches the host root
+			// and nothing under it.
+			const escape = (text) => text.replace(/[.+?^${}()|[\]\\*]/g, "\\$&");
+			const host =
+				hostPattern === "*"
+					? "[^/]+"
+					: hostPattern.startsWith("*.")
+						? `(?:[^/]+\\.)?${escape(hostPattern.slice(2))}`
+						: escape(hostPattern);
+			const source =
+				`^${scheme === "*" ? "https?" : scheme}://${host}` +
+				`${escape(pathPattern).replace(/\\\*/g, ".*")}$`;
+			try {
+				return new RegExp(source).test(url);
+			} catch (err) {
+				return false;
+			}
+		});
+	}
+
+	/**
 	 * Writes the given settings, leaving any key not named alone.
 	 *
 	 * @param {object} values - The settings to change
@@ -281,6 +337,7 @@
 		RESULT_SIZE_OFF,
 		EVERY_SITE,
 		read,
+		onSite,
 		save,
 		resultSizeLabel,
 	};

@@ -281,6 +281,26 @@
 	 * @returns {Promise<void>}
 	 */
 	async function touch(origin) {
+		// The origin decides which tabs are injected into, and it reaches here
+		// from two places: a message from the popup, and a record the alarm
+		// read out of `storage.session`. Neither is a promise that the origin
+		// is still a TRIRIGA one — a site removed on the settings page leaves
+		// its switch behind in storage until the browser closes — so the site
+		// list decides, the same way `syncContentScripts` and the popup decide.
+		//
+		// Chrome refuses an injection into an origin the extension holds no
+		// grant for, so this is not the only thing in the way. It is what
+		// keeps a held grant of every site from turning every stored origin
+		// into somewhere this will inject.
+		//
+		// Nothing is written when the answer is no. Turning the switch off
+		// here would destroy state over what may be a transient storage
+		// error, and the alarm firing against an origin it then declines to
+		// touch costs nothing; the switch goes when the browser does anyway.
+		if (!(await triChromeToolsSettings.onSite(`${origin}/`))) {
+			return;
+		}
+
 		let tabs = [];
 		try {
 			tabs = await chrome.tabs.query({ url: `${origin}/*` });
@@ -409,8 +429,38 @@
 		// The popup flipping the switch. Checked straight away rather than at
 		// the next alarm, so the panel can say whether it worked instead of
 		// leaving the user to wonder for four minutes.
-		chrome.runtime.onMessage.addListener((message) => {
+		chrome.runtime.onMessage.addListener((message, sender) => {
 			if (!message || message.action !== POKE) return;
+
+			// Only the extension's own pages, and in practice only the popup.
+			//
+			// The URL is the check that carries the weight: a content script's
+			// sender reports the page's own address, so it cannot sit under
+			// the extension's origin however the rest of the message is
+			// dressed. A web page cannot reach `chrome.runtime` at all without
+			// `externally_connectable`, which this extension does not declare,
+			// but that is the manifest's doing and this handler should not be
+			// the thing resting on it.
+			//
+			// `sender.tab` narrows it again, to a page that is not itself in a
+			// tab. Note what that does and does not mean: an extension page
+			// opened in a tab does carry a `tab`, and `options.html` is opened
+			// in one. Nothing is turned away today, because the settings page
+			// loads neither this file nor the switch — the popup is the only
+			// thing that flips it, and a popup is not a tab. Move the switch
+			// to the settings page and this is the line to come back to.
+			//
+			// `touch` vets the origin itself, because the alarm reaches it
+			// with no sender at all.
+			let own = "";
+			try {
+				own = chrome.runtime.getURL("");
+			} catch (err) {
+				own = "";
+			}
+			if (!sender || sender.tab || own === "" || !String(sender.url || "").startsWith(own)) {
+				return;
+			}
 
 			arm()
 				.then(() => (message.on ? touch(message.origin) : undefined))
