@@ -494,8 +494,8 @@ of every site would otherwise make every stored origin somewhere this injects.
 Nothing is written when the answer is no: turning the switch off there would
 destroy state over what may be a passing storage error, and an alarm that
 declines to touch an origin costs nothing. The list is read through
-`triChromeToolsSettings.onSite`, which is the same answer `syncContentScripts`
-and the popup go by — one definition rather than three.
+`triChromeToolsSettings.onSite`, which is the same answer the popup goes by,
+and which skips an all-sites pattern exactly as `syncContentScripts` does.
 
 ### Permissions
 
@@ -761,8 +761,8 @@ node --test test/*.js
 -   `test/keep-alive-gates.js` pins who may ask for a session check and which
     environments one may reach: a content script and a stranger's extension
     page are both turned away, the alarm reaches only an origin still on the
-    site list, and an unreadable list or an all-sites pattern in it reaches
-    nothing. Removing either gate turns this red.
+    site list, and an empty list, an unreadable one and an all-sites pattern
+    in it each reach nothing. Removing either gate turns this red.
 
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs them on every
 pull request, drafts included, and on every push to `main`, using the runner's

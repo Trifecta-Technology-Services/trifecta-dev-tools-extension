@@ -250,9 +250,12 @@
 	 * would make every tab a TRIRIGA one, which is how the content scripts
 	 * once came to run on every page the developer visited.
 	 *
-	 * Lives here rather than beside one caller because three of them need the
-	 * same answer: `syncContentScripts` when it registers, the popup before it
-	 * reads or writes an environment, and `keepAlive` before it injects.
+	 * Lives here rather than beside one caller because two of them need the
+	 * same answer: the popup before it reads or writes an environment, and
+	 * `keepAlive` before it injects. `syncContentScripts` is not one of them —
+	 * it is asking which granted origins to register against rather than
+	 * whether one URL is TRIRIGA, so it keeps its own loop and its own
+	 * `EVERY_SITE` skip, which this mirrors.
 	 *
 	 * Fails closed. An unreadable settings area falls back to the defaults,
 	 * where `sites` is empty, so every URL is refused rather than waved

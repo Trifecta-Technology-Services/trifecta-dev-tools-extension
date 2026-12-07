@@ -72,7 +72,18 @@ function world(sites) {
 				executeScript: async ({ target }) => { injected.push(target.tabId); return [{ result: { ok: true, status: 404 } }]; },
 			},
 			storage: {
-				sync: { get: async (defaults) => ({ ...defaults, sites }) },
+				// `null` stands for a settings area that cannot be read at
+				// all. That is a different thing to an empty list: an empty
+				// one is answered, and an unreadable one is what the fallback
+				// in `read()` has to hold for.
+				sync: {
+					get:
+						sites === null
+							? async () => {
+									throw new Error("the settings area cannot be read");
+								}
+							: async (defaults) => ({ ...defaults, sites }),
+				},
 				session: {
 					onChanged: { addListener() {} },
 					get: async (key) => (key === null ? { ...stored } : key in stored ? { [key]: stored[key] } : {}),
@@ -188,7 +199,17 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 	run = world([]);
 	run.poke({ action: POKE, origin: SITE, on: true }, { url: `${OWN}popup.html` });
 	await settled();
-	assert.deepStrictEqual(run.injected, [], "an empty or unreadable site list refuses every origin");
+	assert.deepStrictEqual(run.injected, [], "an empty site list refuses every origin");
+
+	// And a settings area that cannot be read at all, which is the case the
+	// fallback in `read()` exists for: it hands back the defaults, where
+	// `sites` is empty, so every origin is refused rather than waved through.
+	// Were that fallback ever changed to return a last-known or broad list,
+	// this is what would catch it.
+	run = world(null);
+	run.poke({ action: POKE, origin: SITE, on: true }, { url: `${OWN}popup.html` });
+	await settled();
+	assert.deepStrictEqual(run.injected, [], "an unreadable site list refuses every origin");
 
 	// A refused origin is not written to either: turning the switch off here
 	// would destroy state over what may be a passing storage error.
