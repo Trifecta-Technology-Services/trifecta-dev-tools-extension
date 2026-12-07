@@ -1,0 +1,30 @@
+# Dependabot, watching the one thing here that has a version.
+#
+# There is no `package.json` and no lockfile — the extension is plain
+# JavaScript with no dependencies and no build step — so `github-actions` is
+# the only ecosystem worth enabling. Adding others would cost a daily scan
+# that finds nothing.
+#
+# What it actually watches is `actions/checkout` in `tests.yml`, pinned by
+# commit SHA with the version in a trailing comment. A SHA is the right pin
+# for a third-party action and the wrong thing to update by hand, because
+# nothing tells you the tag has moved; Dependabot bumps the SHA and the
+# comment together.
+#
+# It will not touch the two review workflows. They are pinned to `@main` of
+# `gouldjames/github-actions` deliberately — claude-code-action refuses to run
+# when the workflow driving it differs from the copy on its own default branch,
+# so a tag or commit that lags main is untested and may be refused — and
+# Dependabot leaves a branch ref alone, which is exactly what is wanted here.
+# Changing the review is a pull request on that repository, not this one.
+#
+# Monthly, because one action does not justify a weekly pull request.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"

@@ -789,6 +789,11 @@ than the `test/` directory: from Node 23 a bare directory matches only
     1.5.0, and nothing was ever shipped under those numbers, so the first real
     release took 1.0.0 and the `v1.0.0` tag starts the history. References to
     `triChromeTools 1.0.1` above are to the predecessor, not to this repository
+-   [`.github/dependabot.yml`](.github/dependabot.yml) watches `actions/checkout`
+    in `tests.yml` monthly, bumping the SHA pin and the version comment beside
+    it together. It is the only thing here carrying a version: there is no
+    `package.json`, and the two review workflows are pinned to a branch on
+    purpose, which Dependabot leaves alone
 -   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
     brand-purple tile). To regenerate a size:
     `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`
