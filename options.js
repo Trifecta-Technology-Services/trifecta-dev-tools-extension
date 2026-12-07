@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // options.js
 
 // Drives the settings page. Values are written as they change rather than

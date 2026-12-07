@@ -1,0 +1,50 @@
+name: Feature request
+description: Suggest something the extension could do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public, so please keep client data out — no real
+        hostnames, client names or record data.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: |
+        The task, rather than the feature. Knowing what you are actually trying
+        to get done usually turns up a cheaper way to help than the one either
+        of us thought of first.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you had in mind
+      description: If you have a shape for it. Skip this if you would rather not guess.
+
+  - type: input
+    id: where
+    attributes:
+      label: Which TRIRIGA page
+      description: Where this would live, if it is tied to one.
+      placeholder: Report Manager, the Admin Console, the popup
+
+  - type: dropdown
+    id: permissions
+    attributes:
+      label: Would this need the extension to reach anything new
+      description: |
+        Worth thinking about early, because it is usually what decides whether
+        an idea is cheap or expensive. The extension declares no host
+        permissions at all and asks for one origin at a time. Anything needing
+        a new Chrome permission, a wider grant, or a request to a host it does
+        not already talk to is a bigger change than it looks.
+      options:
+        - "No: it works with what the extension already has"
+        - "Yes, or possibly: it would need a new permission or host"
+        - Not sure
+    validations:
+      required: true

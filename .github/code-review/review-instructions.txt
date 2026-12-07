@@ -34,7 +34,10 @@ sender's document (main world, `documentId` before `frameId`). Flag code, a func
 URL taken from the message, not `sender`; `onMessageExternal` or `onConnectExternal`; a page-to-content-script
 bridge (`postMessage`, DOM events, attributes) without `event.origin` and `event.source` checks. The keep-alive
 listener in `keepAlive.js`, and any handler like it that injects into tabs by origin, accepts only the extension's
-own pages (no `sender.tab`, `sender.url` under `chrome.runtime.getURL("")`) and only an origin in `sites`.
+own pages (no `sender.tab`, `sender.url` under `chrome.runtime.getURL("")`), and `touch` admits only an origin in
+`sites` through `triChromeToolsSettings.onSite`. Both gates are needed: the alarm reaches `touch` with no sender,
+so the listener's check cannot stand alone. `test/keep-alive-gates.js` pins the pair, and loosening either without
+that test going red is a finding.
 
 **Page data and the DOM.** Everything from a TRIRIGA page is untrusted, including injected functions' results and
 the Admin Console HTML `probeSettingsPage` parses with `DOMParser`. It reaches the DOM as text (`textContent`,
@@ -71,13 +74,25 @@ identifiers the README keeps under the old name, and the `triChromeTools.stay:` 
 trifectatech.co.uk's `tokens.css` (changed there first). Labels, `role="status"` lines and keyboard use (search:
 `/`, `Escape`) stay.
 
-**Tests and docs.** `test/popup-loads.js`, `test/write-fields.js` and `test/read-settings.js` run with
+**Licence headers.** Every source file — `.js`, `.css`, `.html`, the four in `test/` included — opens with the
+two-line Apache-2.0 header naming `Trifecta Technology Services Ltd` and the year in `NOTICE`. A new source file
+without one, or a year that has drifted from `NOTICE`, is a finding.
+
+**Tests and docs.** `test/popup-loads.js`, `test/write-fields.js`, `test/read-settings.js` and
+`test/keep-alive-gates.js` run with
 `node --test test/*.js`, and `.github/workflows/tests.yml` runs them on every pull request. They are plain Node
 scripts: they evaluate the extension's files against a stub `chrome`, a stub document and a stub page, so they reach
 the injected code and the popup's markup but not Chrome itself. Behaviour beyond them is still checked by loading the
-extension in Chrome. New logic those three could have covered and does not is a finding; a missing test for anything only Chrome can exercise
+extension in Chrome. New logic those four could have covered and does not is a finding; a missing test for anything only Chrome can exercise
 is a Suggestion. `README.md` (features, settings defaults, permissions and what a broad grant costs, contracts) and
 the scan instructions match the code. Bump `version` in `manifest.json` when publishing.
+
+**Process files.** `CONTRIBUTING.md`, `SECURITY.md`, `.github/pull_request_template.md` and
+`.github/ISSUE_TEMPLATE/` are public-facing and describe how this repository actually works. A claim in one that
+the code or the workflows no longer keep is a finding, the same as a stale rule in this file: the house style and
+the licence-header rule in `CONTRIBUTING.md`, the four tests, the four session-carrying requests and the
+`node --test test/*.js` invocation all have to match. The issue forms must keep asking contributors to leave
+client data out.
 
 # Extra tags
 
@@ -85,7 +100,7 @@ the scan instructions match the code. Bump `version` in `manifest.json` when pub
 
 # What the review can't check
 
-There is no build. `tests.yml` runs the three Node tests and `security.yml` runs the security audit, and neither
+There is no build. `tests.yml` runs the four Node tests and `security.yml` runs the security audit, and neither
 loads the extension. Behaviour needs Chrome with the extension loaded unpacked and a TRIRIGA environment (Report
 Manager, list pages, Admin Console, sign-in and sign-out); permission prompts, Chrome's `Site access`, and anything
 the service worker does on a navigation need a real browser profile.

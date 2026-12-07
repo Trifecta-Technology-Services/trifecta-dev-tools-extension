@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // Where the settings-page read is allowed to go, and what it concludes, run
 // with `node test/read-settings.js`.
 //

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/gouldjames/trifecta-developer-tools-ext/security/advisories/new
+    about: Please do not open a public issue. This opens a private advisory, visible only to you and the maintainers. SECURITY.md has the detail.
+  - name: A problem with TRIRIGA itself
+    url: https://www.ibm.com/mysupport
+    about: TRIRIGA's own behaviour, including the Admin Console contracts this extension posts, is IBM's. This tracker is only for the extension.

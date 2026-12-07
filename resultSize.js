@@ -1,15 +1,10 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // resultSize.js
 
 // Raise the `results per page` default on TRIRIGA list pages.
 (async () => {
 	try {
-		// Build stamp, logged once per frame that carries the dropdown. Bump
-		// it whenever this file changes, then look for it in the page
-		// console: it is the only reliable way to tell whether Chrome is
-		// running this copy of the extension or a stale one from somewhere
-		// else on disk.
-		const BUILD = "2026-12-03c";
-
 		// How many rows to ask for, from the settings page. TRIRIGA's own
 		// dropdown offers 10, 20, 50 and 100, but the server honours
 		// whatever number is posted, so this is not limited to those four.
@@ -21,7 +16,7 @@
 		// this script off a page it has been told to leave alone.
 		if (TARGET === triChromeToolsSettings.RESULT_SIZE_OFF) {
 			console.log(
-				`Trifecta Developer Tools: build ${BUILD} result size left to TRIRIGA ` +
+				`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} result size left to TRIRIGA ` +
 					`in ${location.pathname}`
 			);
 			return;
@@ -171,14 +166,14 @@
 				remember("");
 				showTarget(select);
 				console.log(
-					`Trifecta Developer Tools: build ${BUILD} result size ${TARGET} in ${location.pathname}`
+					`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} result size ${TARGET} in ${location.pathname}`
 				);
 				return true;
 			}
 
 			if (was === CHOSEN || was === REFUSED) {
 				console.log(
-					`Trifecta Developer Tools: build ${BUILD} leaving result size at ${current} ` +
+					`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} leaving result size at ${current} ` +
 						`in ${location.pathname} (${was})`
 				);
 				return true;
@@ -190,7 +185,7 @@
 			if (was === PENDING) {
 				remember(REFUSED);
 				console.warn(
-					`Trifecta Developer Tools: build ${BUILD} ${location.pathname} kept result size ` +
+					`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} ${location.pathname} kept result size ` +
 						`${current}, so ${TARGET} is not available here`
 				);
 				return true;
@@ -200,7 +195,7 @@
 			if (hidden) hidden.value = TARGET;
 			showTarget(select);
 			console.log(
-				`Trifecta Developer Tools: build ${BUILD} result size ${current} -> ${TARGET} ` +
+				`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} result size ${current} -> ${TARGET} ` +
 					`in ${location.pathname}`
 			);
 			posting = true;

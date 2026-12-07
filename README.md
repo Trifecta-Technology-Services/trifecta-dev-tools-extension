@@ -11,6 +11,15 @@ the `data-trichrometools-revealed` attribute, the `triChromeTools.keepAlive`
 alarm, the `triChromeTools-keep-alive.jsp` probe path and the
 `triChromeTools.resultSize` session key.
 
+Claude writes a good deal of this code, and the history says so rather than
+hiding it: most commits carry a `Co-Authored-By: Claude` trailer, and two of
+the three checks on a pull request are Claude's. It is an accelerant, and
+it decides nothing — a person chooses what to build, judges whether the answer
+is right, and says whether it ships. The reviews run to rules a person wrote,
+and the problems that actually cost something here were found by a person
+watching a real TRIRIGA misbehave. [CONTRIBUTING.md](CONTRIBUTING.md) has the
+longer version, with the three worked examples.
+
 ## Features
 
 -   Toolbar popup (`popup.html`) saying what the extension is, with a button that
@@ -479,6 +488,24 @@ Nothing comes back by reply. The worker records what each check found in the
 same storage area, and the popup follows it through `onChanged`, so the line
 under the switch keeps up while the panel sits open.
 
+Two things are checked before anything is injected, because the origin that
+decides which tabs are reached arrives from two places that cannot vouch for
+it. The listener takes only the extension's own pages: a content script
+carries a `tab` on its sender and an extension page does not, and the sender's
+URL has to sit under `chrome.runtime.getURL("")`. A web page cannot reach
+`chrome.runtime` at all without `externally_connectable`, which this extension
+does not declare, but that is the manifest's doing rather than the handler's.
+
+And `touch` vets the origin against the site list, because the alarm reaches
+it with no sender to vet. A site removed on the settings page leaves its
+switch behind in `storage.session` until the browser closes, and a held grant
+of every site would otherwise make every stored origin somewhere this injects.
+Nothing is written when the answer is no: turning the switch off there would
+destroy state over what may be a passing storage error, and an alarm that
+declines to touch an origin costs nothing. The list is read through
+`triChromeToolsSettings.onSite`, which is the same answer the popup goes by,
+and which skips an all-sites pattern exactly as `syncContentScripts` does.
+
 ### Permissions
 
 One new permission: `alarms`. Chrome shows no warning for it. `storage` and
@@ -588,7 +615,8 @@ and paints the whole cell, which looks a little too tall with its ends cut
 off. Only the parts that hold no label keep their width; the rest stretch to a
 label longer than any of TRIRIGA's own.
 
-v1.0.1 cloned the native button rather than copying its look, which is what
+triChromeTools 1.0.1, the extension this one replaces, cloned the native
+button rather than copying its look, which is what
 made clicking `Columns to User Filters` run the report: a clone keeps
 TRIRIGA's own classes, and TRIRIGA recognises its buttons by class and handles
 their clicks from containers further up the tree, so the clone was treated as
@@ -601,7 +629,8 @@ reproduces them with a brightness shift.
 ## How the button is kept visible
 
 Placing the button is not the same as showing it. TRIRIGA sizes the toolbar to
-the buttons it put there and hides whatever overflows, so in v1.0.1 the new
+the buttons it put there and hides whatever overflows, so in triChromeTools
+1.0.1 the new
 button was laid out but never painted. After each placement the extension
 measures the button against every ancestor that clips it, and relaxes only
 those: `max-width`/`max-height` are cleared, `min-width`/`min-height` are
@@ -718,7 +747,7 @@ dropdown to find.
 
 ## Tests
 
-Three Node scripts, no dependencies and no build step. Run them all:
+Four Node scripts, no dependencies and no build step. Run them all:
 
 ```
 node --test test/*.js
@@ -738,6 +767,11 @@ node --test test/*.js
     `unauthorized.jsp` the only redirect that counts as a refusal, since
     taking a sign-in page for one hides the controls from an account that is
     entitled to them.
+-   `test/keep-alive-gates.js` pins who may ask for a session check and which
+    environments one may reach: a content script and a stranger's extension
+    page are both turned away, the alarm reaches only an origin still on the
+    site list, and an empty list, an unreadable one and an all-sites pattern
+    in it each reach nothing. Removing either gate turns this red.
 
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs them on every
 pull request, drafts included, and on every push to `main`, using the runner's
@@ -749,7 +783,17 @@ than the `test/` directory: from Node 23 a bare directory matches only
 
 -   Files are small and modular; no build step required
 -   Service worker logs appear in chrome://extensions > Trifecta Developer Tools > service worker "Inspect"
--   Update the manifest version field when you publish
+-   Update the manifest version field when you publish. `1.0.0` is the first
+    release of this extension under this name: the version reached 1.5.0 while
+    it was only ever loaded unpacked, no tag or release stands behind 1.1.0 to
+    1.5.0, and nothing was ever shipped under those numbers, so the first real
+    release took 1.0.0 and the `v1.0.0` tag starts the history. References to
+    `triChromeTools 1.0.1` above are to the predecessor, not to this repository
+-   [`.github/dependabot.yml`](.github/dependabot.yml) watches `actions/checkout`
+    in `tests.yml` monthly, bumping the SHA pin and the version comment beside
+    it together. It is the only thing here carrying a version: there is no
+    `package.json`, and the two review workflows are pinned to a branch on
+    purpose, which Dependabot leaves alone
 -   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
     brand-purple tile). To regenerate a size:
     `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`
@@ -757,6 +801,19 @@ than the `test/` directory: from Node 23 a bare directory matches only
     `icons/icon*-danger.png` are rendered from it the same way. It is the
     `--danger` of `theme.css`, so the toolbar and the panel's own warnings
     are the one colour.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers loading the extension, running the
+tests, the house style, and the two things review pays most attention to: a new
+permission, and a new request carrying the TRIRIGA session. Please keep client
+data — real hostnames, client or user names, record data — out of issues, pull
+requests and fixtures; `tririga.example.com` stands in.
+
+## Security
+
+Please report a vulnerability privately rather than in a public issue.
+[SECURITY.md](SECURITY.md) says how, what is in scope and what happens next.
 
 ## License
 

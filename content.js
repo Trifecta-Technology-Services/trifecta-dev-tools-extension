@@ -1,18 +1,14 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // content.js
 
 // Run specific code when URL contains `reportTemplateFrameSet.jsp`
 (async () => {
 	try {
-		// Build stamp, logged once per frame. Bump it whenever this file
-		// changes, then look for it in the page console: it is the only
-		// reliable way to tell whether Chrome is running this copy of the
-		// extension or a stale one from somewhere else on disk.
-		const BUILD = "2026-12-05a";
-
 		const target = "reportTemplateFrameSet.jsp";
 		const active = location.href.includes(target);
 		console.log(
-			`Trifecta Developer Tools: build ${BUILD} ${active ? "active" : "idle"} in ${location.pathname}`
+			`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} ${active ? "active" : "idle"} in ${location.pathname}`
 		);
 
 		// Every frame says where the application lives, as it loads, whether
@@ -44,7 +40,7 @@
 		const settings = await triChromeToolsSettings.read();
 		if (!settings.showUserFilterButton) {
 			console.log(
-				`Trifecta Developer Tools: build ${BUILD} user filter button is off in settings`
+				`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} user filter button is off in settings`
 			);
 			return;
 		}
@@ -852,8 +848,8 @@
 			// it had them, to the fraction of a pixel. Rounding up here
 			// moved them by one or two, which is visible on a toolbar that
 			// is otherwise still.
-			const x = stripEdge(button) - root.clientWidth;
-			if (x <= CLIP_SLACK) return null;
+			const overhang = stripEdge(button) - root.clientWidth;
+			if (overhang <= CLIP_SLACK) return null;
 
 			// Rows and cells take neither margins nor offsets, so the shift
 			// goes on the nearest ancestor that is a box in its own right.
@@ -864,7 +860,7 @@
 			// Moving the whole document would move the page, not the toolbar.
 			if (!host || host === root || host === doc.body) return null;
 
-			const shift = (shifts.get(host) || 0) + x;
+			const shift = (shifts.get(host) || 0) + overhang;
 			shifts.set(host, shift);
 			stash(host);
 			// A transform rather than a margin: it moves the strip without

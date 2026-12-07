@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // settings.js
 
 // Shared defaults and storage helpers for Trifecta Developer Tools.
@@ -29,6 +31,24 @@
 
 	// The size that means "do not touch the page".
 	const RESULT_SIZE_OFF = "0";
+
+	// The running extension's version, logged once per frame by the content
+	// scripts so the page console says which copy Chrome actually loaded.
+	//
+	// Read from the manifest rather than written down here. Two hand-bumped
+	// date stamps stood in for this, one in `content.js` and one in
+	// `resultSize.js`, and they had already drifted apart: nobody remembers
+	// to bump a constant that nothing checks. The manifest is the copy Chrome
+	// loaded, so a stale folder reports whatever version it holds.
+	//
+	// Guarded because `chrome.runtime` is not reachable everywhere this file
+	// is evaluated, and a log line is not worth throwing over.
+	let VERSION;
+	try {
+		VERSION = chrome.runtime.getManifest().version;
+	} catch (err) {
+		VERSION = "unknown";
+	}
 
 	// Where each environment's application path prefix is kept, one key per
 	// origin.
@@ -222,6 +242,65 @@
 	}
 
 	/**
+	 * Whether a URL sits on one of the TRIRIGA sites that were added.
+	 *
+	 * The `sites` setting is the only record of which origins are TRIRIGA.
+	 * Chrome's grants cannot answer it: a grant of every site — from its own
+	 * extensions page, or kept from the build that declared `<all_urls>` —
+	 * would make every tab a TRIRIGA one, which is how the content scripts
+	 * once came to run on every page the developer visited.
+	 *
+	 * Lives here rather than beside one caller because two of them need the
+	 * same answer: the popup before it reads or writes an environment, and
+	 * `keepAlive` before it injects. `syncContentScripts` is not one of them —
+	 * it is asking which granted origins to register against rather than
+	 * whether one URL is TRIRIGA, so it keeps its own loop and its own
+	 * `EVERY_SITE` skip, which this mirrors.
+	 *
+	 * Fails closed. An unreadable settings area falls back to the defaults,
+	 * where `sites` is empty, so every URL is refused rather than waved
+	 * through on a storage error.
+	 *
+	 * @param {string} url - The URL to test, not a bare origin: every pattern
+	 *   ends in `/*`, so pass `${origin}/` to ask about an origin itself
+	 * @returns {Promise<boolean>} True when a pattern matches
+	 */
+	async function onSite(url) {
+		let patterns;
+		try {
+			({ sites: patterns } = await read());
+		} catch (err) {
+			return false;
+		}
+
+		return patterns.some((pattern) => {
+			if (EVERY_SITE.includes(pattern)) return false;
+			const parts = pattern.match(/^(\*|https?|file|ftp):\/\/([^/]+)(\/.*)$/);
+			if (!parts) return false;
+			const [, scheme, hostPattern, pathPattern] = parts;
+			// `*` is escaped along with the rest and put back as `.*` below;
+			// leaving it out here would compile the `/*` that ends every match
+			// pattern as "zero or more slashes", which matches the host root
+			// and nothing under it.
+			const escape = (text) => text.replace(/[.+?^${}()|[\]\\*]/g, "\\$&");
+			const host =
+				hostPattern === "*"
+					? "[^/]+"
+					: hostPattern.startsWith("*.")
+						? `(?:[^/]+\\.)?${escape(hostPattern.slice(2))}`
+						: escape(hostPattern);
+			const source =
+				`^${scheme === "*" ? "https?" : scheme}://${host}` +
+				`${escape(pathPattern).replace(/\\\*/g, ".*")}$`;
+			try {
+				return new RegExp(source).test(url);
+			} catch (err) {
+				return false;
+			}
+		});
+	}
+
+	/**
 	 * Writes the given settings, leaving any key not named alone.
 	 *
 	 * @param {object} values - The settings to change
@@ -256,10 +335,12 @@
 		writeDanger,
 		readDanger,
 		DEFAULTS,
+		VERSION,
 		RESULT_SIZES,
 		RESULT_SIZE_OFF,
 		EVERY_SITE,
 		read,
+		onSite,
 		save,
 		resultSizeLabel,
 	};
