@@ -11,6 +11,15 @@ the `data-trichrometools-revealed` attribute, the `triChromeTools.keepAlive`
 alarm, the `triChromeTools-keep-alive.jsp` probe path and the
 `triChromeTools.resultSize` session key.
 
+Claude writes a good deal of this code, and the history says so rather than
+hiding it: most commits carry a `Co-Authored-By: Claude` trailer, and two of
+the three checks on every pull request are Claude's. It is an accelerant, and
+it decides nothing — a person chooses what to build, judges whether the answer
+is right, and says whether it ships. The reviews run to rules a person wrote,
+and the problems that actually cost something here were found by a person
+watching a real TRIRIGA misbehave. [CONTRIBUTING.md](CONTRIBUTING.md) has the
+longer version, with the three worked examples.
+
 ## Features
 
 -   Toolbar popup (`popup.html`) saying what the extension is, with a button that
@@ -787,6 +796,14 @@ than the `test/` directory: from Node 23 a bare directory matches only
     `icons/icon*-danger.png` are rendered from it the same way. It is the
     `--danger` of `theme.css`, so the toolbar and the panel's own warnings
     are the one colour.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers loading the extension, running the
+tests, the house style, and the two things review pays most attention to: a new
+permission, and a new request carrying the TRIRIGA session. Please keep client
+data — real hostnames, client or user names, record data — out of issues, pull
+requests and fixtures; `tririga.example.com` stands in.
 
 ## Security
 

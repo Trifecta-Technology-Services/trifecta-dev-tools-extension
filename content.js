@@ -848,8 +848,8 @@
 			// it had them, to the fraction of a pixel. Rounding up here
 			// moved them by one or two, which is visible on a toolbar that
 			// is otherwise still.
-			const x = stripEdge(button) - root.clientWidth;
-			if (x <= CLIP_SLACK) return null;
+			const overhang = stripEdge(button) - root.clientWidth;
+			if (overhang <= CLIP_SLACK) return null;
 
 			// Rows and cells take neither margins nor offsets, so the shift
 			// goes on the nearest ancestor that is a box in its own right.
@@ -860,7 +860,7 @@
 			// Moving the whole document would move the page, not the toolbar.
 			if (!host || host === root || host === doc.body) return null;
 
-			const shift = (shifts.get(host) || 0) + x;
+			const shift = (shifts.get(host) || 0) + overhang;
 			shifts.set(host, shift);
 			stash(host);
 			// A transform rather than a margin: it moves the strip without

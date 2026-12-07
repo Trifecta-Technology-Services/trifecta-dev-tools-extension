@@ -87,6 +87,13 @@ extension in Chrome. New logic those three could have covered and does not is a 
 is a Suggestion. `README.md` (features, settings defaults, permissions and what a broad grant costs, contracts) and
 the scan instructions match the code. Bump `version` in `manifest.json` when publishing.
 
+**Process files.** `CONTRIBUTING.md`, `SECURITY.md`, `.github/pull_request_template.md` and
+`.github/ISSUE_TEMPLATE/` are public-facing and describe how this repository actually works. A claim in one that
+the code or the workflows no longer keep is a finding, the same as a stale rule in this file: the house style and
+the licence-header rule in `CONTRIBUTING.md`, the four tests, the four session-carrying requests and the
+`node --test test/*.js` invocation all have to match. The issue forms must keep asking contributors to leave
+client data out.
+
 # Extra tags
 
 **MV3**, **Public**, **Accessibility**.

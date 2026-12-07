@@ -1,0 +1,91 @@
+name: Bug report
+description: Something in the extension does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time.
+
+        **Two things before you write.** This repository is public, so please
+        keep client data out: no real TRIRIGA hostnames, no client or user
+        names, no record data, and no screenshots or logs carrying any of it.
+        `tririga.example.com` stands in nicely.
+
+        And if this is a security vulnerability, please close this and use
+        [private reporting](https://github.com/gouldjames/trifecta-developer-tools-ext/security/advisories/new)
+        instead.
+
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Which part
+      options:
+        - Columns to User Filters button (Report Manager)
+        - Results per page (list and Form Builder pages)
+        - Workflow Agent settings (popup)
+        - Stay signed in (popup)
+        - The popup itself
+        - The settings page
+        - Loading or updating the extension
+        - Something else, or not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to get there
+      description: The page you were on and what you did. Rough is fine.
+      placeholder: |
+        1. Opened a report in the Report Manager
+        2. Clicked the Columns tab
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: console
+    attributes:
+      label: What the console said
+      description: |
+        The extension logs under `Trifecta Developer Tools:`, so that is what to
+        search for. Content script lines are in the TRIRIGA page's own console;
+        the service worker has its own, behind **Inspect** next to the extension
+        on `chrome://extensions`. Paste whatever is there, with hostnames
+        removed.
+      render: text
+
+  - type: input
+    id: versions
+    attributes:
+      label: Extension and browser version
+      description: The extension version is at the foot of its settings page.
+      placeholder: extension 1.0.0, Chrome 142
+    validations:
+      required: true
+
+  - type: input
+    id: tririga
+    attributes:
+      label: TRIRIGA release
+      description: Only if you know it, and only if the problem looks release-specific.
+      placeholder: "4.2"
+
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Before you post
+      options:
+        - label: There is no client data, hostname or record data in what I have written above
+          required: true
+        - label: I reloaded the TRIRIGA tab after adding the site, in case the content scripts had not been registered yet
+          required: false
