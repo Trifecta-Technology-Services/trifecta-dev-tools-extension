@@ -588,7 +588,8 @@ and paints the whole cell, which looks a little too tall with its ends cut
 off. Only the parts that hold no label keep their width; the rest stretch to a
 label longer than any of TRIRIGA's own.
 
-v1.0.1 cloned the native button rather than copying its look, which is what
+triChromeTools 1.0.1, the extension this one replaces, cloned the native
+button rather than copying its look, which is what
 made clicking `Columns to User Filters` run the report: a clone keeps
 TRIRIGA's own classes, and TRIRIGA recognises its buttons by class and handles
 their clicks from containers further up the tree, so the clone was treated as
@@ -601,7 +602,8 @@ reproduces them with a brightness shift.
 ## How the button is kept visible
 
 Placing the button is not the same as showing it. TRIRIGA sizes the toolbar to
-the buttons it put there and hides whatever overflows, so in v1.0.1 the new
+the buttons it put there and hides whatever overflows, so in triChromeTools
+1.0.1 the new
 button was laid out but never painted. After each placement the extension
 measures the button against every ancestor that clips it, and relaxes only
 those: `max-width`/`max-height` are cleared, `min-width`/`min-height` are
@@ -749,7 +751,12 @@ than the `test/` directory: from Node 23 a bare directory matches only
 
 -   Files are small and modular; no build step required
 -   Service worker logs appear in chrome://extensions > Trifecta Developer Tools > service worker "Inspect"
--   Update the manifest version field when you publish
+-   Update the manifest version field when you publish. `1.0.0` is the first
+    release of this extension under this name: the version reached 1.5.0 while
+    it was only ever loaded unpacked, no tag or release stands behind 1.1.0 to
+    1.5.0, and nothing was ever shipped under those numbers, so the first real
+    release took 1.0.0 and the `v1.0.0` tag starts the history. References to
+    `triChromeTools 1.0.1` above are to the predecessor, not to this repository
 -   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
     brand-purple tile). To regenerate a size:
     `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`
@@ -757,6 +764,11 @@ than the `test/` directory: from Node 23 a bare directory matches only
     `icons/icon*-danger.png` are rendered from it the same way. It is the
     `--danger` of `theme.css`, so the toolbar and the panel's own warnings
     are the one colour.
+
+## Security
+
+Please report a vulnerability privately rather than in a public issue.
+[SECURITY.md](SECURITY.md) says how, what is in scope and what happens next.
 
 ## License
 

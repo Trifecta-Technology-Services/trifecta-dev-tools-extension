@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // popup.js
 
 // The panel under the toolbar icon. It says what the extension is, opens the

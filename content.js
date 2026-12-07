@@ -1,18 +1,14 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // content.js
 
 // Run specific code when URL contains `reportTemplateFrameSet.jsp`
 (async () => {
 	try {
-		// Build stamp, logged once per frame. Bump it whenever this file
-		// changes, then look for it in the page console: it is the only
-		// reliable way to tell whether Chrome is running this copy of the
-		// extension or a stale one from somewhere else on disk.
-		const BUILD = "2026-12-05a";
-
 		const target = "reportTemplateFrameSet.jsp";
 		const active = location.href.includes(target);
 		console.log(
-			`Trifecta Developer Tools: build ${BUILD} ${active ? "active" : "idle"} in ${location.pathname}`
+			`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} ${active ? "active" : "idle"} in ${location.pathname}`
 		);
 
 		// Every frame says where the application lives, as it loads, whether
@@ -44,7 +40,7 @@
 		const settings = await triChromeToolsSettings.read();
 		if (!settings.showUserFilterButton) {
 			console.log(
-				`Trifecta Developer Tools: build ${BUILD} user filter button is off in settings`
+				`Trifecta Developer Tools: v${triChromeToolsSettings.VERSION} user filter button is off in settings`
 			);
 			return;
 		}

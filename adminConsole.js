@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // adminConsole.js
 
 // The Workflow Agent settings, driven from the extension popup.

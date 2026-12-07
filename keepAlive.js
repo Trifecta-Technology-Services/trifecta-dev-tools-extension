@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // keepAlive.js
 
 // "Stay signed in": holds a TRIRIGA session open while the switch is on.

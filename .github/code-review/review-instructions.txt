@@ -71,6 +71,10 @@ identifiers the README keeps under the old name, and the `triChromeTools.stay:` 
 trifectatech.co.uk's `tokens.css` (changed there first). Labels, `role="status"` lines and keyboard use (search:
 `/`, `Escape`) stay.
 
+**Licence headers.** Every source file — `.js`, `.css`, `.html`, the three in `test/` included — opens with the
+two-line Apache-2.0 header naming `Trifecta Technology Services Ltd` and the year in `NOTICE`. A new source file
+without one, or a year that has drifted from `NOTICE`, is a finding.
+
 **Tests and docs.** `test/popup-loads.js`, `test/write-fields.js` and `test/read-settings.js` run with
 `node --test test/*.js`, and `.github/workflows/tests.yml` runs them on every pull request. They are plain Node
 scripts: they evaluate the extension's files against a stub `chrome`, a stub document and a stub page, so they reach

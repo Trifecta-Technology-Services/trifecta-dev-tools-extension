@@ -1,3 +1,5 @@
+/* Copyright 2026 Trifecta Technology Services Ltd
+   Licensed under the Apache License, Version 2.0. See LICENSE. */
 /* The button wears a native toolbar button's computed style, copied onto it
    as inline properties by `content.js`, so this file only adds what copying
    cannot reproduce: the states, and the hover and active feedback that came

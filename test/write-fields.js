@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // What a write actually puts on the wire, run with `node test/write-fields.js`.
 //
 // The browser's own save sends four fields: the anti-CSRF token, the control,

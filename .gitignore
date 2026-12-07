@@ -7,3 +7,11 @@ dist/
 
 # Impeccable keeps its per-session cache here; the shared config is tracked.
 .impeccable/hook.cache.json
+
+# Never commit a packed build or its signing key. The key for the predecessor
+# extension sits in the parent folder of this checkout, so a stray copy or an
+# over-eager `git add` is the whole distance between it and a public history.
+*.pem
+*.crx
+*.p12
+*.key

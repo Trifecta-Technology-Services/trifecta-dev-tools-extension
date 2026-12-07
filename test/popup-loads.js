@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // A load-time check for the popup, run with `node test/popup-loads.js`.
 //
 // The panel builds its four cards from element id prefixes — `wf-control`,

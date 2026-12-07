@@ -1,3 +1,5 @@
+// Copyright 2026 Trifecta Technology Services Ltd
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 // settings.js
 
 // Shared defaults and storage helpers for Trifecta Developer Tools.
@@ -29,6 +31,24 @@
 
 	// The size that means "do not touch the page".
 	const RESULT_SIZE_OFF = "0";
+
+	// The running extension's version, logged once per frame by the content
+	// scripts so the page console says which copy Chrome actually loaded.
+	//
+	// Read from the manifest rather than written down here. Two hand-bumped
+	// date stamps stood in for this, one in `content.js` and one in
+	// `resultSize.js`, and they had already drifted apart: nobody remembers
+	// to bump a constant that nothing checks. The manifest is the copy Chrome
+	// loaded, so a stale folder reports whatever version it holds.
+	//
+	// Guarded because `chrome.runtime` is not reachable everywhere this file
+	// is evaluated, and a log line is not worth throwing over.
+	let VERSION;
+	try {
+		VERSION = chrome.runtime.getManifest().version;
+	} catch (err) {
+		VERSION = "unknown";
+	}
 
 	// Where each environment's application path prefix is kept, one key per
 	// origin.
@@ -256,6 +276,7 @@
 		writeDanger,
 		readDanger,
 		DEFAULTS,
+		VERSION,
 		RESULT_SIZES,
 		RESULT_SIZE_OFF,
 		EVERY_SITE,
