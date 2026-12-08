@@ -1,7 +1,7 @@
 name: Security Review
 
 # Claude's security and privacy review of a pull request, by claude[bot]. The review itself is one shared
-# workflow, called below: gouldjames/github-actions/.github/workflows/security-review.yml. Three things are this
+# workflow, called below: Trifecta-Technology-Services/github-actions/.github/workflows/security-review.yml. Three things are this
 # repository's own, and they are all that is here:
 #
 # - the triggers and the concurrency group, below;
@@ -18,7 +18,7 @@ name: Security Review
 #
 # Pinned to @main, the shared repository's default branch, on purpose: claude-code-action is refused when the
 # workflow driving it differs from the copy on its own default branch, so a tag or commit that lags main is
-# untested and may be refused. Changing the review is a pull request on gouldjames/github-actions, not here.
+# untested and may be refused. Changing the review is a pull request on Trifecta-Technology-Services/github-actions, not here.
 
 on:
   pull_request:
@@ -60,7 +60,7 @@ jobs:
       issues: read
       actions: read # To see when the other checks on this commit have finished, and to fetch the last audit's files
       id-token: write
-    uses: gouldjames/github-actions/.github/workflows/security-review.yml@main
+    uses: Trifecta-Technology-Services/github-actions/.github/workflows/security-review.yml@main
     # Named rather than inherited: `secrets: inherit` only reaches a workflow in the same organization or
     # enterprise, and the shared repositories are not all in one.
     secrets:

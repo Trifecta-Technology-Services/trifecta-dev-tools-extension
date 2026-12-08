@@ -13,7 +13,7 @@ body:
         `tririga.example.com` stands in nicely.
 
         And if this is a security vulnerability, please close this and use
-        [private reporting](https://github.com/gouldjames/trifecta-dev-tools-extension/security/advisories/new)
+        [private reporting](https://github.com/Trifecta-Technology-Services/trifecta-dev-tools-extension/security/advisories/new)
         instead.
 
   - type: dropdown
