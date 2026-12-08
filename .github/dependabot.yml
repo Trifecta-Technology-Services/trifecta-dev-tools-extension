@@ -12,7 +12,7 @@
 # comment together.
 #
 # It will not touch the two review workflows. They are pinned to `@main` of
-# `gouldjames/github-actions` deliberately — claude-code-action refuses to run
+# `Trifecta-Technology-Services/github-actions` deliberately — claude-code-action refuses to run
 # when the workflow driving it differs from the copy on its own default branch,
 # so a tag or commit that lags main is untested and may be refused — and
 # Dependabot leaves a branch ref alone, which is exactly what is wanted here.
