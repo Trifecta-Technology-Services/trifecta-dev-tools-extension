@@ -156,7 +156,7 @@ yours.
 Please do not report a vulnerability in a public issue. [SECURITY.md](SECURITY.md)
 says how, what is in scope, and what happens next.
 
-## Licence
+## License
 
 Contributions are taken under the [Apache License 2.0](LICENSE), the same terms
 the project is released under. The Trifecta name and the mark in `icons/` are
