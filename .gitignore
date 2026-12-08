@@ -13,9 +13,7 @@ dist/
 .claude/worktrees/
 .impeccable/
 
-# Never commit a packed build or its signing key. The key for the predecessor
-# extension sits in the parent folder of this checkout, so a stray copy or an
-# over-eager `git add` is the whole distance between it and a public history.
+# Never commit a packed build or a signing key.
 *.pem
 *.crx
 *.p12
