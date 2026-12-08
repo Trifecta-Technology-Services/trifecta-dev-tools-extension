@@ -11,11 +11,15 @@
 # nothing tells you the tag has moved; Dependabot bumps the SHA and the
 # comment together.
 #
-# It will not touch the two review workflows. They are pinned to `@main` of
-# `Trifecta-Technology-Services/github-actions` deliberately — claude-code-action refuses to run
-# when the workflow driving it differs from the copy on its own default branch,
-# so a tag or commit that lags main is untested and may be refused — and
-# Dependabot leaves a branch ref alone, which is exactly what is wanted here.
+# It cannot update the two review workflows, and has to be told not to try.
+# They are pinned to `@main` of `Trifecta-Technology-Services/github-actions`
+# deliberately — claude-code-action refuses to run when the workflow driving
+# it differs from the copy on its own default branch, so a tag or commit that
+# lags main is untested and may be refused. That repository is also private,
+# and Dependabot is given no access to it: left in, every run ends in
+# `git_dependencies_not_reachable` and the Dependabot check on `main` goes
+# red. Hence the `ignore` below, which drops the two of them by name. A third
+# shared workflow called from here needs a third line.
 # Changing the review is a pull request on that repository, not this one.
 #
 # Monthly, because one action does not justify a weekly pull request.
@@ -28,3 +32,6 @@ updates:
     open-pull-requests-limit: 3
     labels:
       - "dependencies"
+    ignore:
+      - dependency-name: "Trifecta-Technology-Services/github-actions/.github/workflows/code-review.yml"
+      - dependency-name: "Trifecta-Technology-Services/github-actions/.github/workflows/security-review.yml"
