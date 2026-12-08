@@ -792,8 +792,9 @@ than the `test/` directory: from Node 23 a bare directory matches only
 -   [`.github/dependabot.yml`](.github/dependabot.yml) watches `actions/checkout`
     in `tests.yml` monthly, bumping the SHA pin and the version comment beside
     it together. It is the only thing here carrying a version: there is no
-    `package.json`, and the two review workflows are pinned to a branch on
-    purpose, which Dependabot leaves alone
+    `package.json`, and the two review workflows — pinned to a branch on
+    purpose, in a private repository Dependabot is given no access to — are
+    listed under `ignore` so it does not try to reach them
 -   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
     brand-purple tile). To regenerate a size:
     `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`
