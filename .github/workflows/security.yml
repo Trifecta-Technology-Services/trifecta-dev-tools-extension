@@ -1,8 +1,8 @@
 name: Security Review
 
 # Claude's security and privacy review of a pull request, by claude[bot]. The review itself is one shared
-# workflow, called below: Trifecta-Technology-Services/github-actions/.github/workflows/security-review.yml. Three things are this
-# repository's own, and they are all that is here:
+# workflow, called below: Trifecta-Technology-Services/github-actions/.github/workflows/security-review.yml.
+# Three things are this repository's own, and they are all that is here:
 #
 # - the triggers and the concurrency group, below;
 # - the calling job's permissions, below, which cap what the called workflow may ask for;
@@ -18,7 +18,8 @@ name: Security Review
 #
 # Pinned to @main, the shared repository's default branch, on purpose: claude-code-action is refused when the
 # workflow driving it differs from the copy on its own default branch, so a tag or commit that lags main is
-# untested and may be refused. Changing the review is a pull request on Trifecta-Technology-Services/github-actions, not here.
+# untested and may be refused. Changing the review is a pull request on
+# Trifecta-Technology-Services/github-actions, not here.
 
 on:
   pull_request:
