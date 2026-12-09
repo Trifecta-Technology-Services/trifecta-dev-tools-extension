@@ -492,7 +492,7 @@
 		/**
 		 * Builds the button and wires it up.
 		 *
-		 * v1.0.1 cloned the native node, which inherited more than the
+		 * triChromeTools 1.0.1 cloned the native node, which inherited more than the
 		 * styling. TRIRIGA finds its own toolbar buttons by class and
 		 * handles their clicks from containers above them, so a clone of
 		 * `Run Report` ran the report. A mirror carries the look without the

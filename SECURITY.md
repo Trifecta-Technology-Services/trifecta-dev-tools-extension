@@ -76,5 +76,5 @@ there rather than being backported.
 
 | Version | Supported |
 | --- | --- |
-| 1.0.0 (current) | Yes |
-| Earlier, and the `triChromeTools` predecessor | No |
+| 1.0.1 (current) | Yes |
+| 1.0.0 and earlier, and the `triChromeTools` predecessor | No |
