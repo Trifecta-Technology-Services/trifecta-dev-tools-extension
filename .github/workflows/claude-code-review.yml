@@ -50,6 +50,7 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+      checks: read # So `gh pr view` can read the status check rollup, without which it prints nothing
       id-token: write
     uses: Trifecta-Technology-Services/github-actions/.github/workflows/code-review.yml@main
     # Named rather than inherited: `secrets: inherit` only reaches a workflow in the same organization or
