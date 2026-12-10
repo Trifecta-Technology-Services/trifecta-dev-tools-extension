@@ -58,6 +58,7 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+      checks: read # So `gh pr view` can read the status check rollup, without which it prints nothing
       actions: read # To see when the other checks on this commit have finished, and to fetch the last audit's files
       id-token: write
     uses: Trifecta-Technology-Services/github-actions/.github/workflows/security-review.yml@main
