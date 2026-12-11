@@ -11,9 +11,9 @@ name: Claude Code Review
 #   changed itself.
 #
 # Everything else - the review, its permission rules and the gate that turns a review red when it ran but
-# produced nothing - is in the shared workflow; the README at .github/workflows/README.md there explains it and
-# the traps in it. That gate is a step inside the review job, so it catches a review that did nothing quietly,
-# and not a run the shared workflow's own `if` stopped before the step: see the job below for what that means.
+# produced nothing - is in the shared workflow; the README there explains it and the traps in it. That gate is a
+# step inside the review job, so it catches a review that did nothing quietly, and not a run the shared
+# workflow's own `if` stopped before the step: see the job below for what that means.
 #
 # Needs: the Claude GitHub App installed on this repository, and the CLAUDE_CODE_OAUTH_TOKEN secret.
 #
@@ -50,7 +50,6 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
-      checks: read # So `gh pr view` can read the status check rollup, without which it prints nothing
       id-token: write
     uses: Trifecta-Technology-Services/github-actions/.github/workflows/code-review.yml@main
     # Named rather than inherited: `secrets: inherit` only reaches a workflow in the same organization or
