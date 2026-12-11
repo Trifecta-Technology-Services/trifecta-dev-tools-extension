@@ -70,9 +70,9 @@ Out of scope:
 
 ## Supported versions
 
-The extension is not published on the Chrome Web Store; it is loaded unpacked
-from a checkout. Only the current release on `main` is supported, and fixes land
-there rather than being backported.
+A Chrome Web Store listing for 1.0.1 is in preparation; until it is live, the
+extension is loaded unpacked from a checkout. Only the current release on
+`main` is supported, and fixes land there rather than being backported.
 
 | Version | Supported |
 | --- | --- |
