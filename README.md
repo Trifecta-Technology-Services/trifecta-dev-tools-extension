@@ -795,6 +795,10 @@ than the `test/` directory: from Node 23 a bare directory matches only
     `package.json`, and the two review workflows — pinned to a branch on
     purpose, in a private repository Dependabot is given no access to — are
     listed under `ignore` so it does not try to reach them
+-   [`store/`](store/) holds what goes in the Chrome Web Store dashboard: the
+    listing copy, the justification for each permission, and the privacy policy
+    text to publish at a URL. The dashboard is not a source of truth; that
+    folder is
 -   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
     brand-purple tile). To regenerate a size:
     `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`
