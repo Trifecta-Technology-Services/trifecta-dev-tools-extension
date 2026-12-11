@@ -10,9 +10,9 @@ name: Security Review
 #   look for and what to leave out.
 #
 # Everything else - the audit, its permission rules and the gate that turns an audit red when it ran but produced
-# nothing - is in the shared workflow; the README at .github/workflows/README.md there explains it and the traps
-# in it. That gate is a step inside the audit job, so it catches an audit that did nothing quietly, and not a run
-# the shared workflow's own `if` stopped before the step: see the job below for what that means.
+# nothing - is in the shared workflow; the README there explains it and the traps in it. That gate is a step
+# inside the audit job, so it catches an audit that did nothing quietly, and not a run the shared workflow's own
+# `if` stopped before the step: see the job below for what that means.
 #
 # Needs: the Claude GitHub App installed on this repository, and the CLAUDE_CODE_OAUTH_TOKEN secret.
 #
@@ -58,7 +58,6 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
-      checks: read # So `gh pr view` can read the status check rollup, without which it prints nothing
       actions: read # To see when the other checks on this commit have finished, and to fetch the last audit's files
       id-token: write
     uses: Trifecta-Technology-Services/github-actions/.github/workflows/security-review.yml@main
