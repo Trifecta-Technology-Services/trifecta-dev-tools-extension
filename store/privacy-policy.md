@@ -1,8 +1,11 @@
 # Privacy policy — Trifecta Developer Tools
 
-The text to publish at a URL on trifectatech.co.uk, because the Chrome Web Store dashboard asks for a URL and
-not a file. It is kept here so that it is versioned with the code it describes, and so a change to the code
-that would make it untrue is visible in the same pull request.
+This file is the privacy policy the Chrome Web Store listing points at. The dashboard asks for a URL, and the
+URL is this file as GitHub serves it on `main`, so the policy cannot drift from the code it describes: a change
+that would make it untrue is visible in the same pull request as the change itself.
+
+A page carrying the same text is prepared for trifectatech.co.uk, in pull request #29 on that repository, and
+will take over the dashboard field once that site is deployed. It is a copy; this file is the source.
 
 Last reviewed: 11/12/2026, against version 1.0.1.
 

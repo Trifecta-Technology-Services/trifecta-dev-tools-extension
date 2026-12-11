@@ -102,8 +102,15 @@ to the user's own TRIRIGA, from the user's own tab, with the session already in 
 Then certify, truthfully, that the data handling is not sold or transferred, not used for anything unrelated to
 the single purpose, and not used to judge creditworthiness or for lending.
 
-Privacy policy: [`store/privacy-policy.md`](privacy-policy.md), published at a URL on trifectatech.co.uk. The
-dashboard requires a URL, not a file.
+Privacy policy, for the dashboard's URL field:
+
+> https://github.com/Trifecta-Technology-Services/trifecta-dev-tools-extension/blob/main/store/privacy-policy.md
+
+That is [`store/privacy-policy.md`](privacy-policy.md) as GitHub serves it on `main`, chosen over a page on
+trifectatech.co.uk because that site has not been deployed yet — the domain still serves the old one, and a
+reviewer following a 404 is the one ordering mistake worth avoiding here. A page with the same text is prepared
+there (pull request #29 on that repository) and takes over the field once the site is live; the dashboard allows
+that change at any time.
 
 ## Screenshots
 
@@ -126,5 +133,5 @@ Worth capturing, in this order:
 - [ ] The package is built from a clean checkout of `main` at the tagged commit
 - [ ] The unzipped package loads with `Load unpacked` and the popup, settings page and both content scripts work
 - [ ] `manifest.json`'s version matches the tag and this file
-- [ ] The privacy policy URL resolves
+- [ ] The privacy policy URL resolves — it points at `main`, so it only resolves once this material has merged
 - [ ] No `*.pem`, `*.crx`, `test/`, `.github/` or documentation in the zip beyond `LICENSE` and `NOTICE`
