@@ -91,11 +91,11 @@ included — opens with the two-line Apache-2.0 header naming `Trifecta Technolo
 `test/keep-alive-gates.js`, `test/firefox-build.js` and `test/add-site.js` run with `node --test test/*.js`, and
 `.github/workflows/tests.yml` runs them on every pull request. They are plain Node scripts: they evaluate the
 extension's files against a stub `chrome`, a stub document and a stub page, so they reach the injected code and the
-popup's markup but not Chrome itself, and the last stages the Firefox package and checks it against the repository.
-Behaviour beyond them is still checked by loading the extension in a browser. New logic those six could have
-covered and does not is a finding; a missing test for anything only a browser can exercise is a Suggestion.
-`README.md` (features, settings defaults, permissions and what a broad grant costs, contracts) and the scan
-instructions match the code. Bump `version` in `manifest.json` when publishing.
+popup's markup but not Chrome itself, and `test/firefox-build.js` stages the Firefox package and checks it against
+the repository. Behaviour beyond them is still checked by loading the extension in a browser. New logic those six
+could have covered and does not is a finding; a missing test for anything only a browser can exercise is a
+Suggestion. `README.md` (features, settings defaults, permissions and what a broad grant costs, contracts) and the
+scan instructions match the code. Bump `version` in `manifest.json` when publishing.
 
 **Process files.** `CONTRIBUTING.md`, `SECURITY.md`, `.github/pull_request_template.md` and
 `.github/ISSUE_TEMPLATE/` are public-facing and describe how this repository actually works. A claim in one that
