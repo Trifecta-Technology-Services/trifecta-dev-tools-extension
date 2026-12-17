@@ -95,7 +95,7 @@ README's "How the Firefox build differs" lists what does not work there yet.
 node --test test/*.js
 ```
 
-Five plain Node scripts, no framework and no dependencies. Pass the files as
+Six plain Node scripts, no framework and no dependencies. Pass the files as
 paths rather than `node --test test/`: from Node 23 a bare directory matches
 only `*.test.js`-style names, finds nothing here, and exits 0 — a green check
 that ran nothing.

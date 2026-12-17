@@ -803,7 +803,7 @@ dropdown to find.
 
 ## Tests
 
-Five Node scripts, no dependencies and no build step. Run them all:
+Six Node scripts, no dependencies and no build step. Run them all:
 
 ```
 node --test test/*.js
@@ -835,6 +835,10 @@ node --test test/*.js
     or `browser_specific_settings` lands in `manifest.json`, which stays
     Chrome's. It stages a copy in a temporary folder and never zips, so it
     needs no `zip`.
+-   `test/add-site.js` pins what the settings page asks for when a site is
+    added: the typed origin, port included, in Chrome, and the host alone in
+    Firefox, which cannot grant a port. It loads `options.js` against a stub
+    page in each browser's world and presses Add.
 
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs them on every
 pull request, drafts included, and on every push to `main`, using the runner's

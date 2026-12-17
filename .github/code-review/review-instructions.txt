@@ -24,12 +24,12 @@ record data. Examples use `example.com`. No packed build (`*.crx`, `*.xpi` or a 
 **Permissions and reach.** Today: `storage`, `scripting`, `alarms`; `optional_host_permissions` of `https://*/*`; no
 `host_permissions` or `content_scripts`. `options.js` turns one typed address into one https origin (no wildcard
 host; in Firefox the host alone, every port, because a Firefox pattern cannot carry a port: `PORTLESS_SITES` in
-`settings.js`, whose effect on `onSite` and `touch` is pinned by `test/keep-alive-gates.js`; no test loads
-`options.js`) and requests it straight from the click (an `await` first and Chrome drops the prompt). The `sites`
-setting says which grants are TRIRIGA: `syncContentScripts()` registers content scripts only for `sites` still
-granted, never an `EVERY_SITE` pattern, and `isTririga` goes by `sites`. Working from grants instead is a finding: a
-held all-sites grant (`On all sites`, or one kept from the old `<all_urls>` build) would reach every page. So is a
-new permission (`debugger` was dropped on purpose), `host_permissions`, a wider request, `match_about_blank`,
+`settings.js`, pinned by `test/add-site.js` for the request and `test/keep-alive-gates.js` for `onSite` and `touch`)
+and requests it straight from the click (an `await` first and Chrome drops the prompt). The `sites` setting says
+which grants are TRIRIGA: `syncContentScripts()` registers content scripts only for `sites` still granted, never an
+`EVERY_SITE` pattern, and `isTririga` goes by `sites`. Working from grants instead is a finding: a held all-sites
+grant (`On all sites`, or one kept from the old `<all_urls>` build) would reach every page. So is a new permission
+(`debugger` was dropped on purpose), `host_permissions`, a wider request, `match_about_blank`,
 `match_origin_as_fallback`, `externally_connectable`, `web_accessible_resources`, `storage.session.setAccessLevel`
 or a looser CSP, unless the pull request says why and the README's Permissions sections match. Firefox's manifest is
 written by `scripts/build-firefox.js` from `manifest.json`, changing `background` and adding
@@ -83,16 +83,16 @@ identifiers the README keeps under the old name, and the `triChromeTools.stay:` 
 trifectatech.co.uk's `tokens.css` (changed there first). Labels, `role="status"` lines and keyboard use (search:
 `/`, `Escape`) stay.
 
-**Licence headers.** Every source file — `.js`, `.css`, `.html`, the five in `test/` and `scripts/build-firefox.js`
+**Licence headers.** Every source file — `.js`, `.css`, `.html`, the six in `test/` and `scripts/build-firefox.js`
 included — opens with the two-line Apache-2.0 header naming `Trifecta Technology Services Ltd` and the year in
 `NOTICE`. A new source file without one, or a year that has drifted from `NOTICE`, is a finding.
 
 **Tests and docs.** `test/popup-loads.js`, `test/write-fields.js`, `test/read-settings.js`,
-`test/keep-alive-gates.js` and `test/firefox-build.js` run with `node --test test/*.js`, and
+`test/keep-alive-gates.js`, `test/firefox-build.js` and `test/add-site.js` run with `node --test test/*.js`, and
 `.github/workflows/tests.yml` runs them on every pull request. They are plain Node scripts: they evaluate the
 extension's files against a stub `chrome`, a stub document and a stub page, so they reach the injected code and the
 popup's markup but not Chrome itself, and the last stages the Firefox package and checks it against the repository.
-Behaviour beyond them is still checked by loading the extension in a browser. New logic those five could have
+Behaviour beyond them is still checked by loading the extension in a browser. New logic those six could have
 covered and does not is a finding; a missing test for anything only a browser can exercise is a Suggestion.
 `README.md` (features, settings defaults, permissions and what a broad grant costs, contracts) and the scan
 instructions match the code. Bump `version` in `manifest.json` when publishing.
@@ -100,7 +100,7 @@ instructions match the code. Bump `version` in `manifest.json` when publishing.
 **Process files.** `CONTRIBUTING.md`, `SECURITY.md`, `.github/pull_request_template.md` and
 `.github/ISSUE_TEMPLATE/` are public-facing and describe how this repository actually works. A claim in one that
 the code or the workflows no longer keep is a finding, the same as a stale rule in this file: the house style and
-the licence-header rule in `CONTRIBUTING.md`, the five tests, the four session-carrying requests and the
+the licence-header rule in `CONTRIBUTING.md`, the six tests, the four session-carrying requests and the
 `node --test test/*.js` invocation all have to match. The issue forms must keep asking contributors to leave
 client data out.
 
@@ -110,7 +110,7 @@ client data out.
 
 # What the review can't check
 
-Chrome has no build, and Firefox's is a copy with its own manifest. `tests.yml` runs the five Node tests and
+Chrome has no build, and Firefox's is a copy with its own manifest. `tests.yml` runs the six Node tests and
 `security.yml` runs the security audit, and neither loads the extension. Behaviour needs Chrome with the extension
 loaded unpacked, or Firefox with `dist/firefox/` loaded as a temporary add-on, and a TRIRIGA environment (Report
 Manager, list pages, Admin Console, sign-in and sign-out); permission prompts, Chrome's `Site access`, and anything
