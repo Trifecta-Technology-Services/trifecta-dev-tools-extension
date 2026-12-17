@@ -1,7 +1,8 @@
 # Contributing
 
-Thanks for looking. This is a small extension with no dependencies and no build
-step, so getting from a clone to a running copy takes about a minute.
+Thanks for looking. This is a small extension with no dependencies and, for
+Chrome, no build step, so getting from a clone to a running copy takes about a
+minute. Firefox takes one command more.
 
 ## How this is built
 
@@ -82,13 +83,19 @@ Service worker logs are behind **Inspect** next to the extension on
 `chrome://extensions`. Content script logs go to the TRIRIGA page's own
 console, prefixed `Trifecta Developer Tools:`.
 
+Firefox does not load the checkout folder itself. Run
+`node scripts/build-firefox.js`, then on `about:debugging#/runtime/this-firefox`
+choose **Load Temporary Add-on…** and pick `dist/firefox/manifest.json`. Build
+again after every edit and press **Reload** there. Firefox 140 or later; the
+README's "How the Firefox build differs" lists what does not work there yet.
+
 ## Running the tests
 
 ```bash
 node --test test/*.js
 ```
 
-Four plain Node scripts, no framework and no dependencies. Pass the files as
+Five plain Node scripts, no framework and no dependencies. Pass the files as
 paths rather than `node --test test/`: from Node 23 a bare directory matches
 only `*.test.js`-style names, finds nothing here, and exits 0 — a green check
 that ran nothing.
@@ -130,7 +137,7 @@ the two review-instruction files if you changed something they describe — a
 rule in there that the code no longer keeps is worse than no rule, because it
 reads as already checked.
 
-Two things get particular attention in review:
+Three things get particular attention in review:
 
 **New permissions.** The extension declares none for any host, only
 `optional_host_permissions`, and asks for one origin at a time from the click
@@ -142,6 +149,13 @@ without it.
 **Requests carrying the TRIRIGA session.** There are four, all documented in
 the README with the wire beside them. A fifth needs a contract in the README
 and a reason.
+
+**The Firefox manifest.** `scripts/build-firefox.js` changes `background` and
+adds the `gecko` block, and nothing else; `test/firefox-build.js` holds it to
+that. The add-on id never changes once signed. `data_collection_permissions`
+says `none` because nothing goes anywhere but the user's own TRIRIGA: a change
+that sends data elsewhere changes that key, the privacy policy and both store
+listings in the same pull request.
 
 ## Please keep client data out
 

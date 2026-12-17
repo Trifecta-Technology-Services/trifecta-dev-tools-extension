@@ -60,8 +60,9 @@ body:
         The extension logs under `Trifecta Developer Tools:`, so that is what to
         search for. Content script lines are in the TRIRIGA page's own console;
         the service worker has its own, behind **Inspect** next to the extension
-        on `chrome://extensions`. Paste whatever is there, with hostnames
-        removed.
+        on `chrome://extensions` (in Firefox, on
+        `about:debugging#/runtime/this-firefox`). Paste whatever is there, with
+        hostnames removed.
       render: text
 
   - type: input
@@ -69,7 +70,7 @@ body:
     attributes:
       label: Extension and browser version
       description: The extension version is at the foot of its settings page.
-      placeholder: extension 1.0.1, Chrome 142
+      placeholder: extension 1.0.1, Chrome 142 or Firefox 162
     validations:
       required: true
 

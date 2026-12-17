@@ -1,7 +1,8 @@
 # Security
 
-Trifecta Developer Tools is a Chrome Manifest V3 extension that developers load
-unpacked. It runs in their browser, on IBM TRIRIGA pages, with their TRIRIGA
+Trifecta Developer Tools is a Manifest V3 extension that developers load
+unpacked in Chrome, or in Firefox from the package `scripts/build-firefox.js`
+builds. It runs in their browser, on IBM TRIRIGA pages, with their TRIRIGA
 session. Two of its features change server state that everybody on that
 environment shares, so a fault here can reach further than the one browser it
 runs in. Reports are welcome.
@@ -22,7 +23,7 @@ Useful things to include, as far as you have them:
 
 - what an attacker can do, and what they need in order to do it
 - the file and function, or the request on the wire
-- the Chrome version, and the TRIRIGA release if the behaviour depends on it
+- the browser and its version, and the TRIRIGA release if the behaviour depends on it
 - a way to reproduce it, even a rough one
 
 Please do not test against a TRIRIGA environment you are not authorised to use.
@@ -38,8 +39,8 @@ would rather we did not.
 ## Scope
 
 The extension declares no host permissions. It reaches a TRIRIGA environment
-only after the developer adds that site on its settings page and Chrome grants
-it, one origin at a time. The developer, their browser profile and their own
+only after the developer adds that site on its settings page and the browser
+grants it, one origin at a time. The developer, their browser profile and their own
 settings are trusted; the pages the extension runs on are not.
 
 In scope:
@@ -70,8 +71,9 @@ Out of scope:
 
 ## Supported versions
 
-A Chrome Web Store listing for 1.0.1 is in preparation; until it is live, the
-extension is loaded unpacked from a checkout. Only the current release on
+A Chrome Web Store listing for 1.0.1 is in preparation, and an addons.mozilla.org
+listing follows from the first release tagged with the Firefox build; until
+they are live, the extension is loaded from a checkout. Only the current release on
 `main` is supported, and fixes land there rather than being backported.
 
 | Version | Supported |

@@ -1,4 +1,4 @@
-# Trifecta Developer Tools (Chrome Extension MV3)
+# Trifecta Developer Tools (Chrome and Firefox, MV3)
 
 TRIRIGA tools for developers. Manifest V3, plain JavaScript, no bundler.
 
@@ -136,8 +136,10 @@ action=setWFInstanceRecording&WF_INSTANCE_SAVE=ERRORS_ONLY&_=
 One XHR, no redirect, no page reload, and no CSRF token in the payload: the
 session cookie is the whole of the authentication. The `_=` is an empty
 cache-buster of jQuery's and appears to be ignored. The fetch runs in the
-tab's isolated world, so it carries the page's origin and cookies and is not
-subject to the page's content security policy.
+tab's isolated world, so it carries the page's origin and cookies. Chrome does
+not hold it to the page's content security policy. Firefox does, which a
+same-origin request passes wherever the policy's `connect-src` (or
+`default-src`) allows `'self'` or is not set.
 
 Reading the mode is a second request, to the Admin Console's own settings
 page, because the servlet will not answer for it:
@@ -519,6 +521,53 @@ environment is what lets `chrome.tabs.query` find a tab on it.
 3. Click "Load unpacked"
 4. Select this folder: `trifecta-dev-tools-extension`
 
+## Load the extension (Firefox)
+
+The repository root does not load in Firefox. Its manifest names a service
+worker, which Firefox does not have, and carries no add-on id. The Firefox
+keys are not added to it because Chrome warns about `background.scripts`
+against the extension on its extensions page. So Firefox gets a copy of the
+extension with a manifest of its own:
+
+1. `node scripts/build-firefox.js`, which writes `dist/firefox/` and
+   `dist/trifecta-dev-tools-<version>-firefox.zip`
+2. Open `about:debugging#/runtime/this-firefox`
+3. Click "Load Temporary Add-on…"
+4. Pick `dist/firefox/manifest.json`
+
+Run the script again after every edit, then press **Reload** on that page.
+**Inspect** opens the background page's console. A temporary add-on is gone
+at the next restart. Firefox 140 or later is required: the current release and
+ESR 153 both qualify, and ESR 115 does not.
+
+### How the Firefox build differs
+
+Only the manifest. `scripts/build-firefox.js` copies the 24 files the Chrome
+zip ships, unchanged, and writes a manifest that is Chrome's with two keys
+changed: `background` runs `background.js` as a module event page
+(`"scripts"` in place of `"service_worker"`), and
+`browser_specific_settings.gecko` adds the add-on id, `strict_min_version`
+`140.0` and `data_collection_permissions` of `none`. The id is permanent once
+the add-on is signed: Firefox keys the synced settings and every update by it.
+`test/firefox-build.js` holds the script to that.
+
+Known differences, none of them fixed yet:
+
+-   **A site on a port other than 443 is not reached.** Firefox match
+    patterns cannot carry a port, so the grant for
+    `https://tririga.example.com:9443/*` is accepted and stored but matches
+    no page, and no content script, popup control or session check reaches it
+-   **Container tabs.** `Stay signed in` touches the first tab that answers,
+    so where one environment is open in two containers only one container's
+    session is kept
+-   **The page's content security policy** applies to the four requests, as
+    described above
+-   **A long `Columns to User Filters` run** can lose its answer. The
+    background is an event page that Firefox stops after 30 seconds without an
+    event, and a pending injection does not hold it open
+-   **Settings follow Firefox Sync** where it is turned on, and the settings
+    page still says "Chrome" in places
+
 ## Permissions
 
 -   storage (so the settings sync with the Chrome profile, so the
@@ -747,7 +796,7 @@ dropdown to find.
 
 ## Tests
 
-Four Node scripts, no dependencies and no build step. Run them all:
+Five Node scripts, no dependencies and no build step. Run them all:
 
 ```
 node --test test/*.js
@@ -772,6 +821,13 @@ node --test test/*.js
     page are both turned away, the alarm reaches only an origin still on the
     site list, and an empty list, an unreadable one and an all-sites pattern
     in it each reach nothing. Removing either gate turns this red.
+-   `test/firefox-build.js` pins what `scripts/build-firefox.js` packages:
+    every root script, style, page and icon, copied byte for byte, and a
+    manifest that differs from Chrome's in `background` and the `gecko` block
+    alone, with the add-on id spelt out. It also fails if `background.scripts`
+    or `browser_specific_settings` lands in `manifest.json`, which stays
+    Chrome's. It stages a copy in a temporary folder and never zips, so it
+    needs no `zip`.
 
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs them on every
 pull request, drafts included, and on every push to `main`, using the runner's
@@ -781,8 +837,12 @@ than the `test/` directory: from Node 23 a bare directory matches only
 
 ## Development notes
 
--   Files are small and modular; no build step required
--   Service worker logs appear in chrome://extensions > Trifecta Developer Tools > service worker "Inspect"
+-   Files are small and modular; no build step required for Chrome. Firefox's
+    package is built by `scripts/build-firefox.js`, which copies the files
+    and writes a manifest of its own
+-   Service worker logs appear in chrome://extensions > Trifecta Developer Tools > service worker "Inspect".
+    In Firefox, the background page's are behind "Inspect" on
+    `about:debugging#/runtime/this-firefox`
 -   Update the manifest version field when you publish. `1.0.0` is the first
     release of this extension under this name: the version reached 1.5.0 while
     it was only ever loaded unpacked, no tag or release stands behind 1.1.0 to
@@ -798,7 +858,8 @@ than the `test/` directory: from Node 23 a bare directory matches only
 -   [`store/`](store/) holds what goes in the Chrome Web Store dashboard: the
     listing copy, the justification for each permission, and the privacy policy
     text to publish at a URL. The dashboard is not a source of truth; that
-    folder is
+    folder is. [`store/amo-listing.md`](store/amo-listing.md) is the same for
+    addons.mozilla.org
 -   Icons are rendered from `icons/trifecta-mark.svg` (the Trifecta mark on a
     brand-purple tile). To regenerate a size:
     `sips -s format png --resampleHeightWidth 128 128 icons/trifecta-mark.svg --out icons/icon128.png`

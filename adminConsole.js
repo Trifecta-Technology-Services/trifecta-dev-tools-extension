@@ -485,8 +485,9 @@
 	 *
 	 * Injected into one frame of the tab, in the isolated world. A fetch from
 	 * there carries the page's own origin and its session cookie, which is
-	 * all this endpoint asks for, and is not subject to the page's content
-	 * security policy.
+	 * all this endpoint asks for. Chrome does not hold it to the page's
+	 * content security policy; Firefox does, which a same-origin request
+	 * passes wherever the policy allows `'self'`.
 	 *
 	 * Where the tab happens to be showing the Admin Console, the dropdown is
 	 * put in step afterwards so the page does not sit there reporting a mode
