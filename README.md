@@ -551,12 +551,17 @@ changed: `background` runs `background.js` as a module event page
 the add-on is signed: Firefox keys the synced settings and every update by it.
 `test/firefox-build.js` holds the script to that.
 
-Known differences, none of them fixed yet:
+Known differences:
 
--   **A site on a port other than 443 is not reached.** Firefox match
-    patterns cannot carry a port, so the grant for
-    `https://tririga.example.com:9443/*` is accepted and stored but matches
-    no page, and no content script, popup control or session check reaches it
+-   **A site is allowed by host, on every port.** Firefox match patterns
+    cannot carry a port: `https://tririga.example.com:9443/*` is granted and
+    then matches no page at all (Mozilla bugs 1362809 and 1468162), while
+    `https://tririga.example.com/*` matches every port on the host. So in
+    Firefox the settings page asks for, and stores, the host alone, even when
+    a port was typed, and the grant, the content scripts and the site list
+    cover every port there. Firefox's prompt names the host. `Stay signed in`
+    still touches only tabs on the origin it was switched on for. All of it
+    hangs on `PORTLESS_SITES` in `settings.js`; Chrome keeps the port
 -   **Container tabs.** `Stay signed in` touches the first tab that answers,
     so where one environment is open in two containers only one container's
     session is kept
@@ -591,7 +596,9 @@ change all your data on all websites" warning against it.
 
 A TRIRIGA environment is added by its address on the settings page, under
 `TRIRIGA sites`. `options.js` turns what was typed into a single origin
-pattern, keeping the host and port, refusing a wildcard host, and refusing
+pattern, keeping the host and port (the host alone in Firefox, which cannot
+grant a port: see "How the Firefox build differs"), refusing a wildcard host,
+and refusing
 anything that is not `https`: a TRIRIGA worth a session is served over TLS, and
 the optional permission the manifest asks for is `https://*/*`, so plain `http`
 could not be granted anyway. It then calls `chrome.permissions.request()`

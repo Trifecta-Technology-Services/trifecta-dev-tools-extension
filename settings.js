@@ -210,6 +210,24 @@
 		"http://*/*",
 	]);
 
+	// Whether a site is kept as its host alone, with no port.
+	//
+	// Firefox match patterns cannot carry a port. One that names a port is
+	// accepted, granted and stored, and then matches no URL at all, so a
+	// TRIRIGA on :9443 got a grant that reached nothing (Mozilla bugs 1362809
+	// and 1468162). One that names none matches every port on the host. So in
+	// Firefox a site is asked for, stored and matched by its host, and the
+	// grant covers every port there; Chrome keeps the port, as it always has.
+	//
+	// Told apart by the scheme of the extension's own pages rather than by
+	// which globals exist. Guarded for the same reason as `VERSION`.
+	let PORTLESS_SITES;
+	try {
+		PORTLESS_SITES = chrome.runtime.getURL("").startsWith("moz-extension:");
+	} catch (err) {
+		PORTLESS_SITES = false;
+	}
+
 	// Sizes offered on the settings page. TRIRIGA's own dropdown lists 10,
 	// 20, 50 and 100, but the server honours whatever number is posted, so
 	// this is not limited to those four.
@@ -289,8 +307,11 @@
 					: hostPattern.startsWith("*.")
 						? `(?:[^/]+\\.)?${escape(hostPattern.slice(2))}`
 						: escape(hostPattern);
+			// Firefox sites never carry a port, and Firefox matches them on
+			// every port, so the site list does too.
+			const port = PORTLESS_SITES ? "(?::\\d+)?" : "";
 			const source =
-				`^${scheme === "*" ? "https?" : scheme}://${host}` +
+				`^${scheme === "*" ? "https?" : scheme}://${host}${port}` +
 				`${escape(pathPattern).replace(/\\\*/g, ".*")}$`;
 			try {
 				return new RegExp(source).test(url);
@@ -339,6 +360,7 @@
 		RESULT_SIZES,
 		RESULT_SIZE_OFF,
 		EVERY_SITE,
+		PORTLESS_SITES,
 		read,
 		onSite,
 		save,

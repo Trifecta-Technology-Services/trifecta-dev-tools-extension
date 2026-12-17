@@ -40,7 +40,7 @@ would rather we did not.
 
 The extension declares no host permissions. It reaches a TRIRIGA environment
 only after the developer adds that site on its settings page and the browser
-grants it, one origin at a time. The developer, their browser profile and their own
+grants it, one origin at a time (one host, in Firefox). The developer, their browser profile and their own
 settings are trusted; the pages the extension runs on are not.
 
 In scope:
@@ -55,7 +55,8 @@ In scope:
   per-session anti-forgery field, or a credential being read, stored, logged or
   sent anywhere it should not go
 - a permission, content-script match or grant that reaches wider than the single
-  origin the developer typed
+  origin the developer typed (in Firefox, that host on every port, because a
+  Firefox grant cannot be limited to one port)
 - anything that lets a pull request reach CI secrets or write access
 
 Out of scope:

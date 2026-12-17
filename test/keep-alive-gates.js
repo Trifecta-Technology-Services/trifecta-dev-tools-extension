@@ -28,16 +28,24 @@ const assert = require("assert");
 
 const root = path.join(__dirname, "..");
 const OWN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/";
+// Firefox's pages live under a per-install UUID rather than the add-on id.
+const FIREFOX = "moz-extension://0e8b2e57-8bd1-4b2d-8eeb-a5a2991c8712/";
 const SITE = "https://tririga.example.com";
 const OTHER = "https://not-on-the-list.example.com";
+// The same host as SITE on the port TRIRIGA often sits on.
+const PORTED = "https://tririga.example.com:9443";
 
 /**
  * Builds the worker's world with the keep-alive switch already on.
  *
  * @param {string[]} sites - The `sites` setting, as the settings page writes it
+ * @param {object} [options]
+ * @param {string} [options.own] - The extension's own base URL, which is what
+ *   tells the code which browser it is in
+ * @param {object[]} [options.tabs] - What `chrome.tabs.query` hands back
  * @returns {object} The context, plus what the run reached for
  */
-function world(sites) {
+function world(sites, { own = OWN, tabs = [{ id: 1 }] } = {}) {
 	const injected = [];
 	const queried = [];
 	let listener = null;
@@ -55,7 +63,7 @@ function world(sites) {
 		chrome: {
 			runtime: {
 				getManifest: () => ({ version: "1.0.0" }),
-				getURL: (suffix) => `${OWN}${suffix}`,
+				getURL: (suffix) => `${own}${suffix}`,
 				onMessage: { addListener: (fn) => { listener = fn; } },
 			},
 			alarms: {
@@ -66,7 +74,7 @@ function world(sites) {
 			},
 			tabs: {
 				onUpdated: { addListener() {} },
-				query: async ({ url }) => { queried.push(url); return [{ id: 1 }]; },
+				query: async ({ url }) => { queried.push(url); return tabs; },
 			},
 			scripting: {
 				executeScript: async ({ target }) => { injected.push(target.tabId); return [{ result: { ok: true, status: 404 } }]; },
@@ -227,6 +235,59 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 	run.poke({ action: POKE, origin: OTHER, on: true }, { url: `${OWN}popup.html` });
 	await settled();
 	assert.deepStrictEqual(run.injected, [], "an all-sites pattern in the list reaches nothing");
+
+	// ---------------------------------------------------------- the port
+
+	// Chrome keeps the port: the site list does not admit the same host on
+	// another port (though Chrome's own grant would match it), and the tab is
+	// asked for with the port in it.
+	run = world([`${SITE}/*`]);
+	run.poke({ action: POKE, origin: PORTED, on: true }, { url: `${OWN}popup.html` });
+	await settled();
+	assert.deepStrictEqual(run.injected, [], "in Chrome a site without a port does not admit another port");
+
+	run = world([`${PORTED}/*`]);
+	run.poke({ action: POKE, origin: PORTED, on: true }, { url: `${OWN}popup.html` });
+	await settled();
+	assert.deepStrictEqual(run.queried, [`${PORTED}/*`], "in Chrome the tab is found with its port");
+
+	// Firefox cannot match a port, so the settings page stores the host alone.
+	// The environment on :9443 is then on the list, the tabs are asked for by
+	// host, and only the one on the origin's own port is touched. The tab on
+	// the default port comes first, so finding it by host alone would reach it.
+	const onBothPorts = [
+		{ id: 2, url: `${SITE}/html/en/default/x.jsp` },
+		{ id: 1, url: `${PORTED}/html/en/default/x.jsp` },
+	];
+	run = world([`${SITE}/*`], { own: FIREFOX, tabs: onBothPorts });
+	run.poke({ action: POKE, origin: PORTED, on: true }, { url: `${FIREFOX}popup.html` });
+	await settled();
+	assert.deepStrictEqual(run.queried, [`${SITE}/*`], "Firefox asks for the host without its port");
+	assert.deepStrictEqual(run.injected, [1], "and touches only the tab on the origin's own port");
+
+	// And the other way round: a switch on the default port leaves the tab on
+	// :9443 alone, which a prefix match on the URL would not.
+	run = world([`${SITE}/*`], { own: FIREFOX, tabs: [...onBothPorts].reverse() });
+	run.poke({ action: POKE, origin: SITE, on: true }, { url: `${FIREFOX}popup.html` });
+	await settled();
+	assert.deepStrictEqual(run.injected, [2], "a switch on the default port touches only that port's tab");
+
+	// Both gates still hold there: a stranger's page, and a host off the list.
+	// Each world hands back a tab on the very origin asked about, so the port
+	// filter cannot hide a missing site-list check: only the gate stands in
+	// the way.
+	run = world([`${SITE}/*`], { own: FIREFOX, tabs: onBothPorts });
+	run.poke({ action: POKE, origin: PORTED, on: true }, { url: "moz-extension://someone-elses-uuid/popup.html" });
+	await settled();
+	assert.deepStrictEqual(run.injected, [], "in Firefox too, only this extension's own pages may ask");
+
+	for (const stranger of [`${OTHER}:9443`, "https://tririga.example.com.evil.example:9443"]) {
+		run = world([`${SITE}/*`], { own: FIREFOX, tabs: [{ id: 5, url: `${stranger}/html/en/default/x.jsp` }] });
+		run.poke({ action: POKE, origin: stranger, on: true }, { url: `${FIREFOX}popup.html` });
+		await settled();
+		assert.deepStrictEqual(run.queried, [], `${stranger} is refused before any tab is looked for`);
+		assert.deepStrictEqual(run.injected, [], `${stranger} is not injected into`);
+	}
 
 	console.log("ok: only this extension's own pages may ask for a check, and only for an origin on the site list");
 })();

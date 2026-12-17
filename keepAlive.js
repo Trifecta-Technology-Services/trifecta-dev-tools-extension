@@ -301,9 +301,24 @@
 			return;
 		}
 
+		// Firefox finds no tab by a pattern with a port in it, so there the
+		// tabs are asked for by host and then kept to the origin's own port:
+		// the switch is for one origin, not every port on the host.
 		let tabs = [];
 		try {
-			tabs = await chrome.tabs.query({ url: `${origin}/*` });
+			if (triChromeToolsSettings.PORTLESS_SITES) {
+				const { protocol, hostname } = new URL(origin);
+				const onHost = await chrome.tabs.query({ url: `${protocol}//${hostname}/*` });
+				tabs = onHost.filter((tab) => {
+					try {
+						return new URL(tab.url).origin === origin;
+					} catch (err) {
+						return false;
+					}
+				});
+			} else {
+				tabs = await chrome.tabs.query({ url: `${origin}/*` });
+			}
 		} catch (err) {
 			tabs = [];
 		}

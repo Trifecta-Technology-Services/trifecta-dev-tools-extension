@@ -23,11 +23,13 @@ record data. Examples use `example.com`. No packed build (`*.crx`, `*.xpi` or a 
 
 **Permissions and reach.** Today: `storage`, `scripting`, `alarms`; `optional_host_permissions` of `https://*/*`; no
 `host_permissions` or `content_scripts`. `options.js` turns one typed address into one https origin (no wildcard
-host) and requests it straight from the click (an `await` first and Chrome drops the prompt). The `sites` setting
-says which grants are TRIRIGA: `syncContentScripts()` registers content scripts only for `sites` still granted,
-never an `EVERY_SITE` pattern, and `isTririga` goes by `sites`. Working from grants instead is a finding: a held
-all-sites grant (`On all sites`, or one kept from the old `<all_urls>` build) would reach every page. So is a new
-permission (`debugger` was dropped on purpose), `host_permissions`, a wider request, `match_about_blank`,
+host; in Firefox the host alone, every port, because a Firefox pattern cannot carry a port: `PORTLESS_SITES` in
+`settings.js`, whose effect on `onSite` and `touch` is pinned by `test/keep-alive-gates.js`; no test loads
+`options.js`) and requests it straight from the click (an `await` first and Chrome drops the prompt). The `sites`
+setting says which grants are TRIRIGA: `syncContentScripts()` registers content scripts only for `sites` still
+granted, never an `EVERY_SITE` pattern, and `isTririga` goes by `sites`. Working from grants instead is a finding: a
+held all-sites grant (`On all sites`, or one kept from the old `<all_urls>` build) would reach every page. So is a
+new permission (`debugger` was dropped on purpose), `host_permissions`, a wider request, `match_about_blank`,
 `match_origin_as_fallback`, `externally_connectable`, `web_accessible_resources`, `storage.session.setAccessLevel`
 or a looser CSP, unless the pull request says why and the README's Permissions sections match. Firefox's manifest is
 written by `scripts/build-firefox.js` from `manifest.json`, changing `background` and adding

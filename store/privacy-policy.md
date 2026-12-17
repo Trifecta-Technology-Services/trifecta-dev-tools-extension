@@ -40,7 +40,7 @@ it came from and is never stored or logged.
 
 **Which sites it can see.** None, until you say so. The extension ships with no access to any website. You add
 a TRIRIGA environment by typing its address on the extension's settings page; your browser then asks you
-whether to grant access to that one address, and only what you grant is ever used. Remove the site, or revoke it
+whether to grant access to that one site, and only what you grant is ever used. Remove the site, or revoke it
 from the browser's own extensions page, and the extension's access to it ends with it.
 
 **What it sends, and to whom.** Only to the TRIRIGA environment you allowed, from your own browser tab, using

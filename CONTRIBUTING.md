@@ -141,7 +141,7 @@ Three things get particular attention in review:
 
 **New permissions.** The extension declares none for any host, only
 `optional_host_permissions`, and asks for one origin at a time from the click
-itself. A new permission, a `host_permissions` entry, a static
+itself (one host, on every port, in Firefox, which cannot grant a port). A new permission, a `host_permissions` entry, a static
 `content_scripts` block, `externally_connectable`, `web_accessible_resources`
 or a looser CSP all need the pull request to say why the feature cannot work
 without it.

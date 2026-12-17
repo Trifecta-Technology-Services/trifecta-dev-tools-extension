@@ -43,11 +43,10 @@ generated except `manifest.json`, which is rewritten from the repository's own. 
 
 ## Description
 
-The Chrome Web Store text from [`listing.md`](listing.md), with "Chrome asks you" made "Firefox asks you", and one
-sentence added after that paragraph for as long as the README lists ports as a known difference:
-
-> For now, the TRIRIGA environment has to be served on the standard HTTPS port. One on another port, such as
-> 9443, can be added but is not reached.
+The Chrome Web Store text from [`listing.md`](listing.md), with "Chrome asks you about that one origin, and the
+extension's content scripts are registered for that origin alone" made "Firefox asks you about that one site, and
+the extension's content scripts are registered for that site alone, on any port: Firefox cannot limit a grant to
+one port".
 
 ## Data collection
 
@@ -66,7 +65,8 @@ Pasted as text: the "Privacy policy" section of [`privacy-policy.md`](privacy-po
 > hosts on their own server, so it does nothing on a public website.
 >
 > Host access: https://*/* is in optional_host_permissions only. The settings page turns one typed address into
-> one origin and calls permissions.request() for that origin alone, from the click (options.js, addHost).
+> one host's pattern and calls permissions.request() for it alone, from the click (options.js, addHost). The port
+> is left out because a Firefox match pattern cannot carry one, so the grant covers that host's ports.
 > background.js registers the content scripts with scripting.registerContentScripts() for granted origins on
 > the user's site list and nowhere else (syncContentScripts).
 >
