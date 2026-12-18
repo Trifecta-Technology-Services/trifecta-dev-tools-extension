@@ -16,5 +16,6 @@ dist/
 # Never commit a packed build or a signing key.
 *.pem
 *.crx
+*.xpi
 *.p12
 *.key

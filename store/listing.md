@@ -2,7 +2,8 @@
 
 What goes in the Developer Dashboard for `Trifecta Developer Tools`, kept here so the listing is reviewed like
 everything else and so the next submission starts from what was actually published rather than from memory.
-Copy it into the dashboard field by field; nothing here is read by any code.
+Copy it into the dashboard field by field; nothing here is read by any code. The Firefox counterpart, for
+addons.mozilla.org, is [`amo-listing.md`](amo-listing.md).
 
 The store's own limits are the reason some of this is terse: the short description is capped at 132 characters,
 and each permission justification is read by a reviewer who has not seen this repository.
@@ -88,8 +89,10 @@ reach no site at all, and Chrome shows no "read and change all your data on all 
 The breadth of the optional pattern is the set of hosts a user is *allowed to choose from*, not a set the
 extension holds.
 
-**Remote code** — None. Everything the extension runs ships in the package. The one injected function is a
-fixed, self-contained function in `background.js`; nothing is fetched and evaluated, and there is no `eval`,
+**Remote code** — None. Everything the extension runs ships in the package. Every injected function is a fixed,
+self-contained function in the package: `copyColumnsToUserFilters` in `background.js`, run in the main world, and
+the popup's Admin Console and "Stay signed in" functions in `adminConsole.js` and `keepAlive.js`, run in the
+isolated world. Nothing is fetched and evaluated, and there is no `eval`,
 `new Function` or string `setTimeout` anywhere in the code.
 
 ## Data use declarations
@@ -108,9 +111,9 @@ Privacy policy, for the dashboard's URL field:
 
 That is [`store/privacy-policy.md`](privacy-policy.md) as GitHub serves it on `main`, chosen over a page on
 trifectatech.co.uk because that site has not been deployed yet — the domain still serves the old one, and a
-reviewer following a 404 is the one ordering mistake worth avoiding here. A page with the same text is prepared
-there (pull request #29 on that repository) and takes over the field once the site is live; the dashboard allows
-that change at any time.
+reviewer following a 404 is the one ordering mistake worth avoiding here. A page with an earlier copy of the text
+is prepared there (pull request #29 on that repository). It needs the browser-neutral wording of 17/12/2026 before
+it takes over the field once the site is live; the dashboard allows that change at any time.
 
 ## Screenshots
 
@@ -134,4 +137,4 @@ Worth capturing, in this order:
 - [ ] The unzipped package loads with `Load unpacked` and the popup, settings page and both content scripts work
 - [ ] `manifest.json`'s version matches the tag and this file
 - [ ] The privacy policy URL resolves — it points at `main`, so it only resolves once this material has merged
-- [ ] No `*.pem`, `*.crx`, `test/`, `.github/` or documentation in the zip beyond `LICENSE` and `NOTICE`
+- [ ] No `*.pem`, `*.crx`, `test/`, `scripts/`, `.github/` or documentation in the zip beyond `LICENSE` and `NOTICE`

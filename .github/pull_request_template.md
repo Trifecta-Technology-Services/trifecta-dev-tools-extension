@@ -22,7 +22,7 @@ answer.
 - [ ] The README matches, if behaviour, a setting default or a documented contract moved
 - [ ] The two files in `.github/code-review/` and `.github/security-review/` match, if this changed something they describe
 - [ ] No client data anywhere in the diff: no real hostnames, client or user names, record data, HAR files or logs
-- [ ] No packed build (`*.crx`) and no signing key (`*.pem`)
+- [ ] No packed build (`*.crx`, `*.xpi` or a package zip) and no signing key (`*.pem`)
 
 ## Reach
 

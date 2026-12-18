@@ -95,7 +95,8 @@
 	 *
 	 * Takes a bare host, a full address or a deep link, and keeps the host and
 	 * port, because a TRIRIGA environment often sits on a port. A bare host is
-	 * read as https.
+	 * read as https. Firefox cannot grant a port, so there the host is kept
+	 * alone and the grant covers every port on it (`PORTLESS_SITES`).
 	 *
 	 * https only. The manifest's optional permission is the https wildcard, so
 	 * Chrome would refuse an `http:` origin anyway, and a TRIRIGA session is
@@ -122,7 +123,8 @@
 		if (address.hostname === "" || address.hostname.includes("*")) {
 			return { pattern: "", problem: "Name one environment, not a wildcard" };
 		}
-		return { pattern: `https://${address.host}/*`, problem: "" };
+		const host = settings.PORTLESS_SITES ? address.hostname : address.host;
+		return { pattern: `https://${host}/*`, problem: "" };
 	}
 
 	/**
