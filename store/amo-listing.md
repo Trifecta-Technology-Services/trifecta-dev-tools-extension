@@ -26,7 +26,7 @@ generated except `manifest.json`, which is rewritten from the repository's own. 
 | Add-on id | `trifecta-dev-tools@trifectatech.co.uk`, from `browser_specific_settings.gecko.id`. Permanent from the first signed upload: confirm it before then |
 | Name | Trifecta Developer Tools |
 | Slug | `trifecta-dev-tools` |
-| Distribution | On this site (listed) |
+| Distribution | On this site (listed), decided 18/12/2026. Firefox users find it by searching, and AMO hosts, signs and updates it, so the manifest needs no `update_url`. Unlisted would mean hosting the signed file and an update manifest ourselves |
 | Compatibility | Firefox only, 140.0 and later. Untick Firefox for Android |
 | Category | Web Development |
 | Licence | Apache License 2.0 |
