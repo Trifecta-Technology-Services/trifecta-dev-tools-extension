@@ -530,7 +530,8 @@ against the extension on its extensions page. So Firefox gets a copy of the
 extension with a manifest of its own:
 
 1. `node scripts/build-firefox.js`, which writes `dist/firefox/` and
-   `dist/trifecta-dev-tools-<version>-firefox.zip`
+   `dist/trifecta-dev-tools-<version>-firefox.zip`. It needs Node 16 or later
+   and the `zip` command, which macOS and most Linux systems have
 2. Open `about:debugging#/runtime/this-firefox`
 3. Click "Load Temporary Add-on…"
 4. Pick `dist/firefox/manifest.json`
