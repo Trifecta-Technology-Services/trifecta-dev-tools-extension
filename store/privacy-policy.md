@@ -6,7 +6,7 @@ that would make it untrue is visible in the same pull request as the change itse
 
 A page carrying an earlier copy of this text is prepared for trifectatech.co.uk, in pull request #29 on that
 repository, and will take over the dashboard field once that site is deployed. It is a copy; this file is the
-source, and the copy needs the browser-neutral wording below before it goes live.
+source, and the copy needs the wording below, as it stands, before it goes live.
 
 addons.mozilla.org takes the policy as text rather than a URL, so the section below is pasted into its form
 ([`amo-listing.md`](amo-listing.md)). The wording names no browser, so one text is true in both, and each

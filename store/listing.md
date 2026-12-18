@@ -113,8 +113,8 @@ Privacy policy, for the dashboard's URL field:
 That is [`store/privacy-policy.md`](privacy-policy.md) as GitHub serves it on `main`, chosen over a page on
 trifectatech.co.uk because that site has not been deployed yet — the domain still serves the old one, and a
 reviewer following a 404 is the one ordering mistake worth avoiding here. A page with an earlier copy of the text
-is prepared there (pull request #29 on that repository). It needs the browser-neutral wording of 17/12/2026 before
-it takes over the field once the site is live; the dashboard allows that change at any time.
+is prepared there (pull request #29 on that repository). It needs the wording in `privacy-policy.md` as it stands
+before it takes over the field once the site is live; the dashboard allows that change at any time.
 
 ## Screenshots
 
