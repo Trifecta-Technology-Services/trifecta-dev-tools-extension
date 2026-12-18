@@ -13,7 +13,7 @@ and each permission justification is read by a reviewer who has not seen this re
 | Field | Value |
 | --- | --- |
 | Name | Trifecta Developer Tools |
-| Version | 1.0.1 (`manifest.json`) |
+| Version | 1.1.0 (`manifest.json`) |
 | Category | Developer Tools |
 | Language | English (UK) |
 | Visibility | Public |
@@ -44,8 +44,8 @@ and each permission justification is read by a reviewer who has not seen this re
 >
 > It reaches no website until you add one. The extension declares no host permissions: you type a TRIRIGA
 > address on its settings page, Chrome asks you about that one origin, and the extension's content scripts are
-> registered for that origin alone. Remove the site and the access goes with it. Nothing is sent anywhere — no
-> analytics, no accounts, no servers of ours.
+> registered for that origin alone. Remove the site and the access goes with it. Nothing is sent anywhere but
+> the TRIRIGA you added, from your own tab — no analytics, no accounts, no servers of ours.
 >
 > Two of the features change server state that everybody on that environment shares: the Workflow Agent
 > settings, and workflow logging. Both only ever act on a deliberate click, and both are documented in full.
@@ -63,11 +63,12 @@ and each permission justification is read by a reviewer who has not seen this re
 Each field takes a sentence or two. These are written to be checkable against the code, which is what a
 reviewer will do.
 
-**storage** — Holds the user's own settings so they survive a restart and follow the Chrome profile: which
-toolbar button to build, and the results-per-page default. It also holds per-origin working state — the base
-URL read off a TRIRIGA page, and whether workflow logging is on — in `storage.local`, and the "Stay signed in"
-switches in `storage.session` so they are off again at the next sign in. No credentials, tokens, user names or
-record data are stored.
+**storage** — Holds the user's own settings so they survive a restart and follow the Chrome profile: the
+TRIRIGA sites they have added, which toolbar button to build, and the results-per-page default. It also holds
+per-origin working state: the base URL read off a TRIRIGA page, in `storage.local`; and in `storage.session`, so
+it goes when Chrome closes, the Workflow Agent settings last read from that environment, whether its mark belongs
+red, and the "Stay signed in" switches, which are off again at the next sign in. No credentials, tokens, user
+names or record data are stored.
 
 **scripting** — The extension has no static `content_scripts` block, because its content scripts follow the
 origins the user has allowed rather than a fixed list in the manifest. `background.js` registers them with
@@ -112,8 +113,8 @@ Privacy policy, for the dashboard's URL field:
 That is [`store/privacy-policy.md`](privacy-policy.md) as GitHub serves it on `main`, chosen over a page on
 trifectatech.co.uk because that site has not been deployed yet — the domain still serves the old one, and a
 reviewer following a 404 is the one ordering mistake worth avoiding here. A page with an earlier copy of the text
-is prepared there (pull request #29 on that repository). It needs the browser-neutral wording of 17/12/2026 before
-it takes over the field once the site is live; the dashboard allows that change at any time.
+is prepared there (pull request #29 on that repository). It needs the wording in `privacy-policy.md` as it stands
+before it takes over the field once the site is live; the dashboard allows that change at any time.
 
 ## Screenshots
 

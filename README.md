@@ -530,7 +530,8 @@ against the extension on its extensions page. So Firefox gets a copy of the
 extension with a manifest of its own:
 
 1. `node scripts/build-firefox.js`, which writes `dist/firefox/` and
-   `dist/trifecta-dev-tools-<version>-firefox.zip`
+   `dist/trifecta-dev-tools-<version>-firefox.zip`. It needs Node 16 or later
+   and the `zip` command, which macOS and most Linux systems have
 2. Open `about:debugging#/runtime/this-firefox`
 3. Click "Load Temporary Add-on…"
 4. Pick `dist/firefox/manifest.json`
@@ -856,10 +857,12 @@ than the `test/` directory: from Node 23 a bare directory matches only
     `about:debugging#/runtime/this-firefox`
 -   Update the manifest version field when you publish. `1.0.0` is the first
     release of this extension under this name: the version reached 1.5.0 while
-    it was only ever loaded unpacked, no tag or release stands behind 1.1.0 to
-    1.5.0, and nothing was ever shipped under those numbers, so the first real
-    release took 1.0.0 and the `v1.0.0` tag starts the history. References to
-    `triChromeTools 1.0.1` above are to the predecessor, not to this repository
+    it was only ever loaded unpacked, and none of those unpacked builds was
+    tagged or shipped, so the first real release took 1.0.0 and the `v1.0.0`
+    tag starts the history. 1.1.0 was taken again for the first release with
+    the Firefox build (`v1.1.0`); a build reporting 1.2.0 to 1.5.0 is
+    pre-1.0.0 code. References to `triChromeTools 1.0.1` above are to the
+    predecessor, not to this repository
 -   [`.github/dependabot.yml`](.github/dependabot.yml) watches `actions/checkout`
     in `tests.yml` monthly, bumping the SHA pin and the version comment beside
     it together. It is the only thing here carrying a version: there is no
