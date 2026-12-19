@@ -173,7 +173,7 @@
 			if (!allowed) {
 				const warning = document.createElement("span");
 				warning.className = "muted host-warn";
-				warning.textContent = "Chrome is not allowing this";
+				warning.textContent = "Not allowed in this browser";
 				actions.appendChild(warning);
 			}
 

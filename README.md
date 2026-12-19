@@ -571,8 +571,7 @@ Known differences:
 -   **A long `Columns to User Filters` run** can lose its answer. The
     background is an event page that Firefox stops after 30 seconds without an
     event, and a pending injection does not hold it open
--   **Settings follow Firefox Sync** where it is turned on, and the settings
-    page still says "Chrome" in places
+-   **Settings follow Firefox Sync** where it is turned on
 
 ## Permissions
 
@@ -638,8 +637,9 @@ which is why it is checked rather than assumed; if that happens the settings
 page asks for the site to be allowed once more. A grant that is still wider
 than the sites added — because none has been added yet, or because `On all
 sites` was set again — is called out on the settings page, which points at
-`Site access` on the extensions page, the only place it can be narrowed by
-hand.
+the browser's own extensions page (`Site access` in Chrome, the add-on's
+`Permissions and data` tab in Firefox's `about:addons`), the only place it
+can be changed by hand.
 
 Registering a content script does not reach into a tab that is already open,
 so reload any TRIRIGA tab after adding a site.
