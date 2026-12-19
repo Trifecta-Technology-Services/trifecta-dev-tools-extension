@@ -72,12 +72,12 @@ Out of scope:
 
 ## Supported versions
 
-Listings for 1.1.0, the first release with the Firefox build, are in
-preparation on the Chrome Web Store and addons.mozilla.org; until they are
-live, the extension is loaded from a checkout. Only the current release on
+Listings for 1.1.1 are in preparation on the Chrome Web Store and on
+addons.mozilla.org, where it is the first version; until they are live,
+the extension is loaded from a checkout. Only the current release on
 `main` is supported, and fixes land there rather than being backported.
 
 | Version | Supported |
 | --- | --- |
-| 1.1.0 (current) | Yes |
-| 1.0.1 and earlier, and the `triChromeTools` predecessor | No |
+| 1.1.1 (current) | Yes |
+| 1.1.0 and earlier, and the `triChromeTools` predecessor | No |
