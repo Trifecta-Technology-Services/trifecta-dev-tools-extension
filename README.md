@@ -859,10 +859,12 @@ than the `test/` directory: from Node 23 a bare directory matches only
     release of this extension under this name: the version reached 1.5.0 while
     it was only ever loaded unpacked, and none of those unpacked builds was
     tagged or shipped, so the first real release took 1.0.0 and the `v1.0.0`
-    tag starts the history. 1.1.0 was taken again for the first release with
-    the Firefox build (`v1.1.0`); a build reporting 1.2.0 to 1.5.0 is
-    pre-1.0.0 code. References to `triChromeTools 1.0.1` above are to the
-    predecessor, not to this repository
+    tag starts the history. 1.1.0 was taken again for the first tag with the
+    Firefox build (`v1.1.0`), but it was never uploaded to addons.mozilla.org:
+    its settings page still named Chrome. 1.1.1, which makes the add-on's own
+    wording name no browser, is the first version there. A build reporting
+    1.2.0 to 1.5.0 is pre-1.0.0 code. References to `triChromeTools 1.0.1`
+    above are to the predecessor, not to this repository
 -   [`.github/dependabot.yml`](.github/dependabot.yml) watches `actions/checkout`
     in `tests.yml` monthly, bumping the SHA pin and the version comment beside
     it together. It is the only thing here carrying a version: there is no

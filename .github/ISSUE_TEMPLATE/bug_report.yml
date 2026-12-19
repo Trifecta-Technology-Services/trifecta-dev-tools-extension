@@ -70,7 +70,7 @@ body:
     attributes:
       label: Extension and browser version
       description: The extension version is at the foot of its settings page.
-      placeholder: extension 1.1.0, Chrome 142 or Firefox 162
+      placeholder: extension 1.1.1, Chrome 142 or Firefox 162
     validations:
       required: true
 

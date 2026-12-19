@@ -16,7 +16,7 @@ paragraph and list item of it is one line, because AMO shows every line break.
 
 ## Privacy policy
 
-Last reviewed: 18/12/2026, against version 1.1.0.
+Last reviewed: 19/12/2026, against version 1.1.1.
 
 Trifecta Developer Tools is a browser extension for developers working on IBM TRIRIGA. It is published by Trifecta Technology Services Ltd.
 

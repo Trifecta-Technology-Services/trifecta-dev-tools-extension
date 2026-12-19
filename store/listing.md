@@ -13,7 +13,7 @@ and each permission justification is read by a reviewer who has not seen this re
 | Field | Value |
 | --- | --- |
 | Name | Trifecta Developer Tools |
-| Version | 1.1.0 (`manifest.json`) |
+| Version | 1.1.1 (`manifest.json`) |
 | Category | Developer Tools |
 | Language | English (UK) |
 | Visibility | Public |
